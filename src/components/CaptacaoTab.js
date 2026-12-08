@@ -71,6 +71,8 @@ const C = {
 const SHADOW = '0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05)';
 
 const CAMP_COR = { '': '#9ca3af', fila: '#2563eb', enviado: '#138a52', respondido: '#0a7ea4', expirado: '#94a3b8', corretor: '#9333ea', descartado: '#6b7280', optout: '#b91c1c', qualificando: '#0ea5e9' };
+// resultado da triagem automática (regras do "O que captamos"), gravado na ficha pelo servidor
+function triagemDe(l) { const t = l && l.ficha && typeof l.ficha === 'object' ? l.ficha._triagem : null; return t ? { r: t.resultado, motivo: t.motivo || '' } : { r: '', motivo: '' }; }
 const CAMP_LABEL = { '': '— pendente', fila: '⏳ na fila', enviado: '📨 abordado', respondido: '💬 andamento', expirado: '⌛ não respondeu', corretor: '👔 corretor', descartado: '🚫 fora do perfil', optout: '⛔ opt-out', qualificando: '❓ qualificando' };
 const CAMP_BG = { '': '#f0f0f3', fila: '#e8efff', enviado: '#e3f6ec', respondido: '#e4f4f8', expirado: '#eef0f3', corretor: '#f3e8ff', descartado: '#f0f0f3', optout: '#fde8e8', qualificando: '#e2f4fb' };
 
@@ -269,6 +271,7 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
   const [fCidade, setFCidade] = useState([]);
   const [fSetor, setFSetor] = useState([]);
   const [soAgio, setSoAgio] = useState(false);
+  const [soAprov, setSoAprov] = useState(false); // só os aprovados pela triagem (regras do "O que captamos")
   const [filtroAberto, setFiltroAberto] = useState('');  // qual dropdown de checkbox está aberto
   const [selec, setSelec] = useState(new Set());
   const [progresso, setProgresso] = useState(null);
@@ -430,6 +433,7 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
     if (exceto !== 'cidade' && fCidade.length) { if (!fCidade.includes(_knorm(l.cidade || ''))) return false; }
     if (exceto !== 'setor' && fSetor.length) { if (!fSetor.includes(_knorm(l.setor || ''))) return false; }
     if (soAgio && !leadEhAgio(l)) return false;
+      if (soAprov && triagemDe(l).r !== 'aprovado') return false;
     return true;
   };
 
@@ -499,7 +503,7 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
       quartos: [...quartos].sort((a, b) => a - b),
       modalVenda, modalLoc,
     };
-  }, [leads, view, busca, precoMin, precoMax, fTipo, fModal, fQuartos, fCidade, fSetor, soAgio]);
+  }, [leads, view, busca, precoMin, precoMax, fTipo, fModal, fQuartos, fCidade, fSetor, soAgio, soAprov]);
 
   const filtrados = useMemo(() => {
     const bq = busca.trim().toLowerCase();
@@ -520,6 +524,7 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
       if (fCidade.length) { if (!fCidade.includes(knorm(l.cidade || ''))) return false; }
       if (fSetor.length) { if (!fSetor.includes(knorm(l.setor || ''))) return false; }
       if (soAgio && !leadEhAgio(l)) return false;
+      if (soAprov && triagemDe(l).r !== 'aprovado') return false;
       if (bq) {
         // busca na fila: telefone, nome, tipo, subtipo, cidade, setor, transação
         const tel = String(l.telefone || '').replace(/\D/g, '');
@@ -530,7 +535,7 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
       }
       return true;
     });
-  }, [leads, view, busca, precoMin, precoMax, fTipo, fModal, fQuartos, fCidade, fSetor, soAgio]);
+  }, [leads, view, busca, precoMin, precoMax, fTipo, fModal, fQuartos, fCidade, fSetor, soAgio, soAprov]);
 
   const numericas = ['preco', 'quartos', 'vagas', 'area', 'data_captura'];
   const ordenados = useMemo(() => {
@@ -896,9 +901,10 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
                 <input value={precoMax} onChange={e => setPrecoMax(e.target.value)} placeholder="Até" style={{ ...S.inp, width: 110 }} />
               </div>
               <button onClick={() => setSoAgio(v => !v)} style={S.chip(soAgio)}>🏦 Só ágio</button>
-              {(busca || precoMin || precoMax || fTipo.length || fModal.length || fQuartos.length || fCidade.length || fSetor.length || soAgio) &&
+              <button onClick={() => setSoAprov(v => !v)} style={S.chip(soAprov)}>✓ Só aprovados</button>
+              {(busca || precoMin || precoMax || fTipo.length || fModal.length || fQuartos.length || fCidade.length || fSetor.length || soAgio || soAprov) &&
                 <button style={{ border: 0, background: 'none', color: C.red, font: 'inherit', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}
-                  onClick={() => { setBusca(''); setPrecoMin(''); setPrecoMax(''); setFTipo([]); setFModal([]); setFQuartos([]); setFCidade([]); setFSetor([]); setSoAgio(false); }}>limpar tudo</button>}
+                  onClick={() => { setBusca(''); setPrecoMin(''); setPrecoMax(''); setFTipo([]); setFModal([]); setFQuartos([]); setFCidade([]); setFSetor([]); setSoAgio(false); setSoAprov(false); }}>limpar tudo</button>}
             </div>
 
             {/* barra de seleção */}
@@ -952,7 +958,7 @@ export default function CaptacaoTab({ perfil, onAtualizar }) {
                           <td style={{ ...S.td, fontWeight: 700, whiteSpace: 'nowrap' }}>{l.preco || '—'}</td>
                           <td style={{ ...S.td, color: C.ink2 }}>{l.quartos || '—'}</td>
                           <td style={{ ...S.td, color: C.ink2 }}>{l.cidade || '—'}<br /><span style={{ fontSize: 12 }}>{l.setor || ''}</span></td>
-                          <td style={S.td}>{badge(cs)}</td>
+                          <td style={S.td}>{badge(cs)}{(() => { const t = triagemDe(l); return t.r ? <div title={t.motivo} style={{ marginTop: 4, fontSize: 11, fontWeight: 700, color: t.r === 'aprovado' ? '#15803d' : '#b91c1c' }}>{t.r === 'aprovado' ? '✓ aprovado' : '✗ ' + (t.motivo || 'reprovado').slice(0, 38)}</div> : null; })()}</td>
                           <td style={{ ...S.td, textAlign: 'right', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                             {linkAnuncio(l) && <a href={linkAnuncio(l)} target="_blank" rel="noreferrer" title="Abrir anúncio" style={{ textDecoration: 'none', fontSize: 16, marginRight: 8 }}>🔗</a>}
                             {linkWa(l) && <a href={linkWa(l)} target="_blank" rel="noreferrer" title="Abrir WhatsApp" style={{ textDecoration: 'none', fontSize: 16, marginRight: 8 }}>💬</a>}
