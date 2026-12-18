@@ -181,7 +181,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
         // A tabela perfis usa campos booleanos de papel (is_corretor, is_gerente, is_diretor),
         // não um campo "role" de texto. Listamos todos que atendem cliente (corretor/gerente/diretor).
         const { data } = await supabase
-          .from('perfis')
+          .from('perfis_equipe') // PASSO 2 da blindagem (R27): equipe sem CPF/PIX/banco (visão segura, existe desde a 003a)
           .select('id, nome, telefone, email, is_corretor, is_gerente, is_diretor, gerente_id, aprovado')
           .or('is_corretor.eq.true,is_gerente.eq.true,is_diretor.eq.true')
           .order('nome');

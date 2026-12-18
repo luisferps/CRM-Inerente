@@ -21,7 +21,7 @@ export default function TransferenciasTab({ perfil }) {
     setLoading(true);
     const [{ data: transf }, { data: perfisData }, { data: clientesData }] = await Promise.all([
       supabase.from('transferencias').select('*').order('criado_em', { ascending: false }),
-      supabase.from('perfis').select('id, nome, is_gerente, is_diretor, gerente_id'),
+      supabase.from('perfis_equipe').select('id, nome, is_gerente, is_diretor, gerente_id'),
       supabase.from('clientes').select('id, nome'),
     ]);
     setLista(transf || []);
@@ -81,7 +81,7 @@ export default function TransferenciasTab({ perfil }) {
       const { data: neg } = await supabase.from('negociacoes')
         .select('captado, estoque_id').eq('id', t.negociacao_id).single();
       if (!neg || !neg.captado || !neg.estoque_id) return;
-      const { data: destino } = await supabase.from('perfis')
+      const { data: destino } = await supabase.from('perfis_equipe')
         .select('nome, email, telefone').eq('id', t.para_corretor_id).single();
       if (!destino) return;
       await fetch(BACKEND + '/captacao/atualizar-dono-estoque', {
