@@ -25,6 +25,57 @@ function getEtapaLabel(neg) {
   return '—';
 }
 
+// (Item 2 do CRM, 18/12/2026) outros telefones do cliente: todos valem para o sistema reconhecer a pessoa
+function OutrosTelefones({ clienteId, podeEditar }) {
+  const [lista, setLista] = useState([]);
+  const [novo, setNovo] = useState('');
+  const [rotulo, setRotulo] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  async function carregar() {
+    if (!clienteId) return;
+    const { data, error } = await supabase.from('cliente_telefones').select('id, telefone, rotulo').eq('cliente_id', clienteId).order('id');
+    if (!error) setLista(data || []);
+  }
+  useEffect(() => { carregar(); }, [clienteId]);
+  async function adicionar() {
+    const d = novo.replace(/\D/g, '');
+    if (d.length < 10) { setErro('Coloque o número com DDD.'); return; }
+    setSalvando(true); setErro('');
+    const { error } = await supabase.from('cliente_telefones').insert({ cliente_id: clienteId, telefone: d, rotulo: rotulo.trim() || null });
+    setSalvando(false);
+    if (error) { setErro(error.code === '23505' ? 'Esse número já está no cadastro de outra pessoa. Se for a mesma pessoa, junte os cadastros no painel.' : 'Não consegui salvar: ' + error.message); return; }
+    setNovo(''); setRotulo(''); carregar();
+  }
+  async function tirar(id) {
+    const { error } = await supabase.from('cliente_telefones').delete().eq('id', id);
+    if (error) { setErro('Não consegui tirar: ' + error.message); return; }
+    carregar();
+  }
+  if (!clienteId) return null;
+  if (!lista.length && !podeEditar) return null;
+  return (
+    <div className="panel-field">
+      <div className="panel-field-label">📞 Outros telefones</div>
+      {lista.map(t => (
+        <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+          <span className="panel-field-value">{t.telefone}{t.rotulo ? ` · ${t.rotulo}` : ''}</span>
+          <a href={whatsappLink(t.telefone)} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#25d366', color: '#fff', borderRadius: 5, padding: '3px 8px', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}>💬 WA</a>
+          {podeEditar && <button className="btn btn-ghost btn-sm" onClick={() => tirar(t.id)}>Tirar</button>}
+        </div>
+      ))}
+      {podeEditar && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+          <input value={novo} onChange={e => setNovo(e.target.value.replace(/[^\d()+\s-]/g, '').slice(0, 20))} placeholder="62999999999" inputMode="numeric" style={{ width: 130 }} />
+          <input value={rotulo} onChange={e => setRotulo(e.target.value.slice(0, 30))} placeholder="trabalho, esposa…" style={{ width: 120 }} />
+          <button className="btn btn-sm" disabled={salvando} onClick={adicionar}>{salvando ? 'Salvando…' : 'Adicionar'}</button>
+        </div>
+      )}
+      {erro && <div style={{ color: '#b91c1c', fontSize: 12, marginTop: 4 }}>{erro}</div>}
+    </div>
+  );
+}
+
 export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, onClose, onNovaNegociacao, podeEditar }) {
   const [historico, setHistorico] = useState([]);
   const [loadingHist, setLoadingHist] = useState(false);
@@ -95,6 +146,8 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
           </div>
         </div>
       )}
+
+      <OutrosTelefones clienteId={cliente.cliente_real_id} podeEditar={podeEditar} />
 
       <Field label="📧 Email" value={cliente.email} />
       <Field label="📅 Entrada" value={cliente.entrada} />
