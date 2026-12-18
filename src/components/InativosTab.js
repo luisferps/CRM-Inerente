@@ -63,6 +63,7 @@ export default function InativosTab({ data, onOpenModal, onDelete }) {
   const [search, setSearch] = useState('');
   const [filterModalidade, setFilterModalidade] = useState('');
   const [filterCorretor, setFilterCorretor] = useState('');
+  const [filterSaida, setFilterSaida] = useState(''); // (Item 4) '' todos · adiado · perdido
 
   const corretoresUnicos = useMemo(() => [...new Set(data.map(c => c.corretor).filter(Boolean))].sort(), [data]);
 
@@ -71,9 +72,12 @@ export default function InativosTab({ data, onOpenModal, onDelete }) {
     return data.filter(c =>
       (!q || c.nome.toLowerCase().includes(q) || (c.telefone || '').includes(q) || (c.motivo_desistencia || '').toLowerCase().includes(q)) &&
       (!filterModalidade || normModalidade(c.modalidade) === normModalidade(filterModalidade)) &&
-      (!filterCorretor || c.corretor === filterCorretor)
+      (!filterCorretor || c.corretor === filterCorretor) &&
+      (!filterSaida || (filterSaida === 'adiado' ? c.saida === 'adiado' : c.saida !== 'adiado'))
     );
-  }, [data, search, filterModalidade, filterCorretor]);
+  }, [data, search, filterModalidade, filterCorretor, filterSaida]);
+  const nAdiados = useMemo(() => data.filter(c => c.saida === 'adiado').length, [data]);
+  const brData = d => { const [a, m, dd] = String(d || '').slice(0, 10).split('-'); return dd ? `${dd}/${m}/${a}` : ''; };
 
   // Dados para gráfico de linha - negócios fechados por mês (contrato = true)
   const dadosGrafico = useMemo(() => {
@@ -98,7 +102,13 @@ export default function InativosTab({ data, onOpenModal, onDelete }) {
     <>
       <div style={{ marginBottom: 16 }}>
         <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Tratativas Finalizadas</h2>
-        <p style={{ fontSize: 13, color: '#6b7280' }}>Todas as tratativas encerradas por desistência.</p>
+        <p style={{ fontSize: 13, color: '#6b7280' }}>Tratativas fora do funil: perdidas (com o motivo) e adiadas (voltam sozinhas na data).</p>
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          {[['', 'Todas'], ['adiado', `Adiadas (${nAdiados})`], ['perdido', 'Perdidas']].map(([v, t]) => (
+            <button key={v || 'todas'} type="button" onClick={() => setFilterSaida(v)}
+              style={{ padding: '4px 12px', borderRadius: 999, fontSize: 12, cursor: 'pointer', border: '1px solid ' + (filterSaida === v ? '#111827' : '#d1d5db'), background: filterSaida === v ? '#111827' : '#fff', color: filterSaida === v ? '#fff' : '#374151' }}>{t}</button>
+          ))}
+        </div>
       </div>
 
       {/* Gráfico de linha */}
@@ -129,7 +139,7 @@ export default function InativosTab({ data, onOpenModal, onDelete }) {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}>
-              {['Nome','Telefone','Modalidade','Localização','Motivo Desistência','Última Etapa','Corretor',''].map(h => (
+              {['Nome','Telefone','Modalidade','Localização','Saída','Última Etapa','Corretor',''].map(h => (
                 <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
@@ -148,7 +158,11 @@ export default function InativosTab({ data, onOpenModal, onDelete }) {
                     {c.modalidade ? <span style={{ padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 600, background: mc.bg, color: mc.color }}>{c.modalidade}</span> : '—'}
                   </td>
                   <td style={{ padding: '12px 16px', color: '#6b7280' }}>{c.localizacao || '—'}</td>
-                  <td style={{ padding: '12px 16px', color: '#dc2626', fontSize: 12 }}>{c.motivo_desistencia || '—'}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 12 }}>
+                    {c.saida === 'adiado'
+                      ? <span style={{ padding: '2px 8px', borderRadius: 999, fontWeight: 600, background: '#dbeafe', color: '#1e40af' }}>Adiado até {brData(c.adiado_ate)}</span>
+                      : <span style={{ color: '#dc2626' }}>{c.motivo_desistencia || '—'}</span>}
+                  </td>
                   <td style={{ padding: '12px 16px', color: '#6b7280', fontSize: 12 }}>{getEtapaLabel(c)}</td>
                   <td style={{ padding: '12px 16px', color: '#6b7280' }}>{c.corretor || '—'}</td>
                   <td style={{ padding: '12px 16px' }}>

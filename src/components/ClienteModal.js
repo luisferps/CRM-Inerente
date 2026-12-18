@@ -11,6 +11,7 @@ const emptyForm = {
   nome: '', telefone: '', telefone2: '', email: '', entrada: hoje,
   origem: '', is_corretor: false,
   ativo: 'S', motivo_desistencia: '',
+  saida: '', motivo_codigo: '', adiado_ate: '', saida_evidencia: '', // (Item 4) saída do funil: perdido com motivo da lista ou adiado com data
   captado: false, estoque_id: null, ficha: null,
   corretor: '', corretor_id: null,
   tratativa_divisao: [], tratativa_dono_edicao: null,
@@ -21,7 +22,7 @@ const emptyForm = {
   valor: '', detalhes: '', detalhes_externos: '', localizacao: '',
   proxima_acao: '', imoveis_visitados: '',
   permuta: false, permuta_desc: '',
-  ultimo_contato: '', prox_contato: '', final_contato: '', prorrogacao: '',
+  ultimo_contato: '', prox_contato: '', final_contato: '',
   solicitar_parceria: false,
   tratativa: false, pesquisa: false, agendamento: false, visita: false,
   proposta: false, contrato: false, financiamento: false, recebimento: false, recebido: false,
@@ -107,6 +108,60 @@ function SelectComAdd({ label, value, onChange, options, setOptions, chave, requ
   );
 }
 
+// (Item 4 do CRM, 18/12/2026) saída do funil: Perdido (motivo de lista fechada) ou Adiado (data de voltar). Ganho é a etapa "recebido".
+const PROCURA_RE = /^(comprador|locat)/i;
+const OFERTA_RE = /^(vendedor|locador)/i;
+function SaidaDoFunil({ form, set, motivos, erros, hoje, podeAcrescentar, aoAcrescentar }) {
+  const saida = form.saida === 'adiado' ? 'adiado' : 'perdido';
+  const mod = String(form.modalidade || '');
+  const valem = (motivos || []).filter(m => (m.ativo !== false || m.codigo === form.motivo_codigo) && (m.codigo === form.motivo_codigo || (m.vale_para === 'todos' || (m.vale_para === 'procura' && (!mod || PROCURA_RE.test(mod))) || (m.vale_para === 'oferta' && (!mod || OFERTA_RE.test(mod))))));
+  const btn = (v, txt, cor, fundo, letra) => (
+    <button type="button" onClick={() => set('saida', v)}
+      style={{ flex: 1, padding: '7px', borderRadius: 7, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+        border: `1px solid ${saida === v ? cor : '#d1d5db'}`, background: saida === v ? fundo : '#fff', color: saida === v ? letra : '#6b7280' }}>{txt}</button>
+  );
+  async function acrescentar() {
+    const nome = (window.prompt('Nome do motivo novo (vale para todas as negociações):') || '').trim();
+    if (!nome) return;
+    const codigo = nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+    if (codigo.length < 3) { alert('Nome curto demais.'); return; }
+    const { error } = await supabase.from('crm_motivos_perda').insert({ codigo, nome, vale_para: 'todos', ordem: 80 });
+    if (error) { alert('Não deu para acrescentar: ' + error.message); return; }
+    await aoAcrescentar(); set('motivo_codigo', codigo);
+  }
+  return (
+    <div style={{ marginTop: 8 }}>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {btn('perdido', 'Perdido', '#dc2626', '#fee2e2', '#991b1b')}
+        {btn('adiado', 'Adiado (ainda não)', '#2563eb', '#dbeafe', '#1e40af')}
+      </div>
+      {saida === 'perdido' ? (
+        <div style={{ marginTop: 8 }}>
+          <label className="form-label">Motivo</label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <select className="form-input" value={form.motivo_codigo || ''} onChange={e => set('motivo_codigo', e.target.value)}
+              style={erros && erros.motivo_codigo ? { borderColor: '#dc2626' } : undefined}>
+              <option value="">Escolha o motivo…</option>
+              {valem.map(m => <option key={m.codigo} value={m.codigo}>{m.nome}</option>)}
+            </select>
+            {podeAcrescentar && <button type="button" className="btn btn-ghost" title="Acrescentar motivo à lista" onClick={acrescentar}>＋</button>}
+          </div>
+          {form.motivo_desistencia && !form.motivo_codigo && <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Motivo antigo: {form.motivo_desistencia}</div>}
+        </div>
+      ) : (
+        <div style={{ marginTop: 8 }}>
+          <label className="form-label">Voltar a procurar em</label>
+          <input type="date" className="form-input" min={hoje} value={String(form.adiado_ate || '').slice(0, 10)} onChange={e => set('adiado_ate', e.target.value)}
+            style={erros && erros.adiado_ate ? { borderColor: '#dc2626' } : undefined} />
+          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Na data, volta sozinha para o funil com "Retomar". Se o cliente escrever antes, volta na hora.</div>
+          <label className="form-label" style={{ marginTop: 8 }}>O que o cliente disse</label>
+          <input className="form-input" value={form.saida_evidencia || ''} maxLength={300} placeholder='Ex.: "só no ano que vem, depois que vender o meu"' onChange={e => set('saida_evidencia', e.target.value)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete }) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -129,7 +184,6 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
   const countdownRef = useRef(null);
   const [origemBloqueada, setOrigemBloqueada] = useState(false);
   const [duplicatas, setDuplicatas] = useState([]);
-  const [motivos, setMotivos] = useState([]);
   const [motivoAberto, setMotivoAberto] = useState(false);
   const [organizandoIA, setOrganizandoIA] = useState(false);
   const [conversaComprador, setConversaComprador] = useState('');
@@ -149,14 +203,11 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
   const timer = useRef(null);
   const fundoMouseDown = useRef(false); // true só quando o clique começa no fundo escuro (não em texto selecionado)
 
-  // Buscar motivos já usados no banco
-  useEffect(() => {
-    supabase.from('negociacoes').select('motivo_desistencia').neq('motivo_desistencia', '').not('motivo_desistencia', 'is', null)
-      .then(({ data }) => {
-        const unicos = [...new Set((data || []).map(d => d.motivo_desistencia).filter(Boolean))].sort();
-        setMotivos(unicos);
-      });
-  }, []);
+  // (Item 4 do CRM, 18/12/2026) motivos do Perdido: lista fechada mantida pelo diretor (como o Odoo), no lugar dos textos já usados
+  const [motivosLista, setMotivosLista] = useState([]);
+  const carregarMotivos = () => supabase.from('crm_motivos_perda').select('codigo, nome, vale_para, ordem, ativo').order('ordem')
+    .then(({ data }) => setMotivosLista(data || []));
+  useEffect(() => { carregarMotivos(); }, []);
 
   // Lista de corretores: junta os do CRM (Supabase perfis) com os do Estoque (Firebase, via backend),
   // sem duplicar pelo nome. O dropdown trabalha por NOME (que é o que rankings/filtros usam).
@@ -693,7 +744,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
   // Status (Ativo/Inativo) — inativar desmarca o Captado (não faz sentido junto)
   function setStatus(v) {
     setForm(f => {
-      const u = { ...f, ativo: v, captado: v === 'N' ? false : f.captado };
+      const u = { ...f, ativo: v, captado: v === 'N' ? false : f.captado, saida: v === 'N' ? (f.saida || 'perdido') : '' };
       if (!isEdit) localStorage.setItem('crm_rascunho', JSON.stringify(u));
       return u;
     });
@@ -744,6 +795,11 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
     }
     if (!soNaTratativa && !form.localizacao.trim()) errs.localizacao = true;
     if (!soNaTratativa && (form.valor === '' || form.valor === null || form.valor === undefined)) errs.valor = true;
+    // (Item 4) fora do funil: Perdido pede motivo da lista; Adiado pede a data de voltar (depois de hoje)
+    if (!isCaptacao && form.ativo === 'N') {
+      if (form.saida === 'adiado') { if (!form.adiado_ate || String(form.adiado_ate).slice(0, 10) <= hoje) errs.adiado_ate = true; }
+      else if (!form.motivo_codigo) errs.motivo_codigo = true;
+    }
     return errs;
   }
 
@@ -953,7 +1009,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
     if (!window.confirm('Descartar esta tratativa e MANTER o cliente cadastrado?\n\nEla vai pros Inativos com a tag "' + tag + '". O cliente continua no sistema e você pode trazer de volta pro CRM depois.')) return;
     setSaving(true);
     localStorage.removeItem('crm_rascunho');
-    await onSave({ ...form, ativo: 'N', captado: false, motivo_desistencia: tag });
+    await onSave({ ...form, ativo: 'N', captado: false, motivo_desistencia: tag, saida: 'perdido', motivo_codigo: ehCap ? 'nao_quis_captacao' : 'sem_perfil', adiado_ate: '' });
   }
 
   async function solicitarTransferencia() {
@@ -1863,8 +1919,8 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
               </span>
             )}
             {!isCaptacao && form.ativo === 'N' && (
-              <SelectComAdd label="Motivo da desistência" value={form.motivo_desistencia || ''} onChange={v => set('motivo_desistencia', v)}
-                options={motivos} setOptions={setMotivos} chave="motivos" isGerente={isGerente} perfil={perfil} />
+              <SaidaDoFunil form={form} set={set} motivos={motivosLista} erros={errors} hoje={hoje}
+                podeAcrescentar={!!(perfil && (perfil.is_diretor || perfil.adm || perfil.role === 'diretor'))} aoAcrescentar={carregarMotivos} />
             )}
           </div>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
