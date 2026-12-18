@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
 import RegisterScreen from './RegisterScreen';
+import { garantirPerfilNoLogin } from '../lib/cadastroPerfil';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -23,11 +24,8 @@ export default function LoginScreen() {
       return;
     }
 
-    const { data: perfil, error: perfErr } = await supabase
-      .from('perfis')
-      .select('aprovado, role')
-      .eq('id', authData.user.id)
-      .single();
+    // PASSO 1 da blindagem (R28): no primeiro login, garante o perfil pendente com os dados da conta, se ainda não existir.
+    const { perfil, erro: perfErr } = await garantirPerfilNoLogin(supabase, authData.user);
 
     if (perfErr || !perfil) {
       await supabase.auth.signOut();
