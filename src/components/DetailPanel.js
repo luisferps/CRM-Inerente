@@ -77,7 +77,7 @@ function OutrosTelefones({ clienteId, podeEditar }) {
 }
 
 // (Item 3 do CRM, 18/12/2026) etapa atual, há quantos dias, prazo e a linha do tempo das etapas
-const NOME_ETAPA = { 'sem etapa': 'Sem etapa', tratativa: 'Tratativa', pesquisa: 'Pesquisa', agendamento: 'Agendamento', visita: 'Visita', proposta: 'Proposta', contrato: 'Contrato', financiamento: 'Financiamento', recebimento: 'Recebimento', recebido: 'Recebido', finalizada: 'Finalizada' };
+const NOME_ETAPA = { 'sem etapa': 'Sem etapa', tratativa: 'Tratativa', pesquisa: 'Pesquisa', agendamento: 'Agendamento', visita: 'Visita', proposta: 'Proposta', contrato: 'Contrato', financiamento: 'Financiamento', recebimento: 'Recebimento', recebido: 'Recebido', finalizada: 'Perdida', adiada: 'Adiada' };
 function EtapaHistorico({ negociacaoId }) {
   const [atual, setAtual] = useState(null);
   const [movs, setMovs] = useState([]);
@@ -112,6 +112,72 @@ function EtapaHistorico({ negociacaoId }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// (Item 4 do CRM, 18/12/2026) saída do funil: perdido (motivo da lista) ou adiado (data de voltar)
+const brData = d => { const [a, m, dd] = String(d || '').slice(0, 10).split('-'); return dd ? `${dd}/${m}/${a}` : ''; };
+function SaidaFunil({ neg }) {
+  const [motivo, setMotivo] = useState('');
+  useEffect(() => {
+    if (!neg || neg.ativo !== 'N' || !neg.motivo_codigo) { setMotivo(''); return; }
+    supabase.from('crm_motivos_perda').select('nome').eq('codigo', neg.motivo_codigo).maybeSingle().then(({ data }) => setMotivo(data ? data.nome : ''));
+  }, [neg]);
+  if (!neg || neg.ativo !== 'N') return null;
+  const adiado = neg.saida === 'adiado';
+  return (
+    <div className="panel-field">
+      <div className="panel-field-label">{adiado ? '⏸️ Fora do funil' : '❌ Fora do funil'}</div>
+      <div style={{ marginTop: 4 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: adiado ? '#dbeafe' : '#fee2e2', color: adiado ? '#1e40af' : '#991b1b' }}>
+          {adiado ? `Adiado até ${brData(neg.adiado_ate)}` : `Perdido · ${motivo || neg.motivo_desistencia || 'sem motivo da lista'}`}
+        </span>
+        {neg.saida_em && <span style={{ fontSize: 11, color: '#6b7280', marginLeft: 6 }}>desde {new Date(neg.saida_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</span>}
+      </div>
+      {neg.saida_evidencia && <div style={{ fontSize: 12, color: '#374151', marginTop: 4 }}>"{neg.saida_evidencia}"</div>}
+      {adiado && <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Na data volta sozinho para o funil; se o cliente escrever antes, volta na hora. Continua recebendo imóvel do casamento.</div>}
+      {!adiado && motivo && neg.motivo_desistencia && neg.motivo_desistencia !== motivo && <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Anotado: {neg.motivo_desistencia}</div>}
+    </div>
+  );
+}
+
+// "Não contatar": marca na pessoa, pelo telefone; vale para todos os agentes (lista de ignorados + "pediu para parar")
+const BACKEND_NC = 'https://agentes-de-whatsapp-production.up.railway.app';
+function NaoContatar({ telefone, nome, podeEditar }) {
+  const [st, setSt] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const tel = String(telefone || '').replace(/\D/g, '');
+  const chamar = async (opt) => {
+    const { data } = await supabase.auth.getSession();
+    const token = data && data.session ? data.session.access_token : '';
+    const r = await fetch(BACKEND_NC + '/agentes-ia/api/nao-contatar' + (opt ? '' : '?tel=' + tel), { method: opt ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: opt ? JSON.stringify(opt) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || ('erro ' + r.status));
+    return j;
+  };
+  useEffect(() => {
+    let vivo = true;
+    if (tel.length < 10) { setSt(null); return; }
+    chamar().then(j => { if (vivo) setSt(j); }).catch(() => { if (vivo) setSt({ erro: true }); });
+    return () => { vivo = false; };
+  }, [tel]); // chamar é recriada a cada render; só o telefone importa
+  if (!st || st.erro || tel.length < 10) return null;
+  async function trocar(marcar) {
+    let motivo = '';
+    if (marcar) { motivo = window.prompt('Por que não contatar? (fica anotado)', 'pediu para não receber mensagens') || ''; if (!motivo) return; }
+    else if (!window.confirm('Voltar a contatar? Os agentes voltam a poder mandar mensagem para este número.')) return;
+    setOcupado(true);
+    try { await chamar({ telefone: tel, nome, marcar, motivo }); setSt(await chamar()); }
+    catch (e) { alert('Não deu: ' + e.message); }
+    setOcupado(false);
+  }
+  return (
+    <div className="panel-field" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+      {st.nao_contatar
+        ? <span><span style={{ fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: '#fef3c7', color: '#92400e' }}>🚫 Não contatar</span> <span style={{ fontSize: 11, color: '#6b7280' }}>{st.motivo || ''}{st.quem ? ' · ' + st.quem : ''}</span></span>
+        : <span style={{ fontSize: 12, color: '#6b7280' }}>Pode receber mensagens</span>}
+      {podeEditar && <button className="btn btn-ghost" disabled={ocupado} style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => trocar(!st.nao_contatar)}>{st.nao_contatar ? 'Voltar a contatar' : '🚫 Não contatar'}</button>}
     </div>
   );
 }
@@ -188,6 +254,7 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
       )}
 
       <OutrosTelefones clienteId={cliente.cliente_real_id} podeEditar={podeEditar} />
+      <NaoContatar telefone={cliente.telefone} nome={cliente.nome} podeEditar={podeEditar} />
       <EtapaHistorico negociacaoId={cliente.negociacao_id} />
 
       <Field label="📧 Email" value={cliente.email} />
@@ -213,7 +280,8 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
       <Field label="🎯 Próxima Ação" value={cliente.proxima_acao} />
       <Field label="📆 Último Contato" value={cliente.ultimo_contato} />
       <Field label="📆 Próx. Contato" value={cliente.prox_contato} />
-      {cliente.ativo === 'N' && <Field label="❌ Motivo Desistência" value={cliente.motivo_desistencia} />}
+      {cliente.ativo === 'N' && !cliente.saida && <Field label="❌ Motivo Desistência" value={cliente.motivo_desistencia} />}
+      <SaidaFunil neg={cliente} />
 
       {cliente.modalidade !== 'Venda' && (
         <div className="panel-section">
@@ -237,7 +305,7 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
             <div key={neg.id} style={{ background: '#f9fafb', border: '1px solid #e5e7eb', borderRadius: 7, padding: '10px 12px', marginBottom: 8, fontSize: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontWeight: 600, color: '#374151' }}>{neg.modalidade || '—'} · {neg.imovel || '—'}</span>
-                <span className={`badge ${neg.ativo === 'S' ? 'badge-green' : 'badge-gray'}`} style={{ fontSize: 10 }}>{neg.ativo === 'S' ? 'Ativo' : 'Finalizado'}</span>
+                <span className={`badge ${neg.ativo === 'S' ? 'badge-green' : 'badge-gray'}`} style={{ fontSize: 10 }}>{neg.ativo === 'S' ? 'Ativo' : neg.saida === 'adiado' ? 'Adiado até ' + brData(neg.adiado_ate) : neg.saida === 'perdido' ? 'Perdido' : 'Finalizado'}</span>
               </div>
               <div style={{ color: '#6b7280', marginBottom: 2 }}>{neg.localizacao || '—'}</div>
               <div style={{ color: '#9ca3af' }}>Etapa: {getEtapaLabel(neg)}</div>

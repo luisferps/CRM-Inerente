@@ -223,6 +223,7 @@ function FunilPeriodo() {
   const [corretor, setCorretor] = useState('');
   const [equipe, setEquipe] = useState([]);
   const [linhas, setLinhas] = useState([]);
+  const [saidas, setSaidas] = useState([]); // (Item 4) ganhos, adiados, perdidos por motivo e etapa, voltas do adiado
   const [erro, setErro] = useState('');
   useEffect(() => {
     supabase.from('perfis_equipe').select('id, nome, is_corretor, is_gerente, is_diretor').order('nome')
@@ -234,6 +235,8 @@ function FunilPeriodo() {
     setErro('');
     supabase.rpc('relatorio_funil', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null })
       .then(({ data, error }) => { if (error) { setErro(error.message); setLinhas([]); } else setLinhas((data || []).filter(l => l.entraram || l.avancaram || l.perdidas)); });
+    supabase.rpc('relatorio_saidas', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null })
+      .then(({ data, error }) => setSaidas(error ? [] : (data || []).filter(l => l.quantidade > 0)));
   }, [dias, corretor]);
   const td = { padding: '6px 8px', borderTop: '1px solid #e5e7eb', fontSize: 13 };
   return (
@@ -265,6 +268,24 @@ function FunilPeriodo() {
             ))}
           </tbody>
         </table>
+      )}
+      {!!saidas.length && (
+        <>
+          <div className="dash-section-title" style={{ margin: '14px 0 6px' }}>Saídas do período</div>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr style={{ color: '#6b7280', fontSize: 12, textAlign: 'left' }}><th style={{ padding: '4px 8px' }}>Saída</th><th>Motivo</th><th>Etapa em que saiu</th><th>Quantas</th></tr></thead>
+            <tbody>
+              {saidas.map((l, i) => (
+                <tr key={i}>
+                  <td style={td}>{{ ganho: 'Ganho', adiado: 'Adiado', perdido: 'Perdido', 'voltou do adiado': 'Voltou do adiado' }[l.saida] || l.saida}</td>
+                  <td style={td}>{l.motivo || '—'}</td>
+                  <td style={td}>{l.etapa ? (NOME_SITUACAO[l.etapa] || l.etapa) : '—'}</td>
+                  <td style={td}>{l.quantidade}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
     </div>
   );
