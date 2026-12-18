@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL } from '../constants';
-import { ImoveisApresentados, MarcaContato, FichaCorretor, CorretorOutraPonta } from './ParceriaCorretor';
+import { ImoveisApresentados, MarcaContato, FichaCorretor, CorretorOutraPonta, Visitas } from './ParceriaCorretor';
 
 function Field({ label, value }) {
   if (!value) return null;
@@ -261,6 +261,7 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
       <EtapaHistorico negociacaoId={cliente.negociacao_id} />
       <CorretorOutraPonta divisao={cliente.tratativa_divisao} />
       <ImoveisApresentados clienteId={cliente.cliente_real_id} podeEditar={podeEditar} />
+      <Visitas clienteId={cliente.cliente_real_id} negociacaoId={cliente.negociacao_id} telefone={cliente.telefone} nome={cliente.nome} podeEditar={podeEditar} />
 
       <Field label="📧 Email" value={cliente.email} />
       <Field label="📅 Entrada" value={cliente.entrada} />

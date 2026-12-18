@@ -170,3 +170,68 @@ export function CorretorOutraPonta({ divisao }) {
     </div>
   );
 }
+
+// (fase 5) visitas da pessoa, num lugar só: as que a Central marca e acompanha e as marcadas aqui; dizer como foi marca como feita
+const SIT = { marcada: 'Marcada', enviada: 'Confirmação enviada', confirmada: 'Confirmada', aguardando_resposta: 'Perguntamos como foi', sem_resposta: 'Sem resposta', concluida: 'Respondeu', retornada: 'Já conversaram depois', encerrada: 'Encerrada', cancelada: 'Cancelada', feita: 'Feita', nao_compareceu: 'Não compareceu' };
+const RESULTADOS = [['gostou', 'Gostou'], ['nao_gostou', 'Não gostou'], ['proposta', 'Fez proposta'], ['quer_voltar', 'Quer voltar']];
+export function Visitas({ clienteId, negociacaoId, telefone, nome, podeEditar }) {
+  const [lista, setLista] = useState([]);
+  const [nova, setNova] = useState(null);
+  async function carregar() {
+    if (!clienteId) return;
+    const { data } = await supabase.from('crm_visitas').select('id, quando, imovel, lugar, status, resultado, comentario, atualizado_por').eq('cliente_id', clienteId).order('quando', { ascending: false }).limit(30);
+    setLista(data || []);
+  }
+  useEffect(() => { carregar(); }, [clienteId]); // carregar só depende do cliente
+  async function mudar(v, campos) {
+    const { error } = await supabase.from('crm_visitas').update(campos).eq('id', v.id);
+    if (error) { alert('Não consegui salvar: ' + error.message); return; }
+    carregar();
+  }
+  async function marcar() {
+    const d = new Date(nova.quando);
+    if (!(d.getTime() > Date.now())) { alert('Escolha uma data futura.'); return; }
+    const tel = String(telefone || '').replace(/\D/g, '');
+    const { error } = await supabase.from('crm_visitas').insert({ cliente_id: clienteId, negociacao_id: negociacaoId || null, t8: tel.slice(-8), telefone: tel, nome: nome || null, quando: d.toISOString(), imovel: nova.imovel || null, confirmar_em: new Date(d.getTime() - 6 * 3600e3).toISOString() });
+    if (error) { alert('Não consegui marcar: ' + error.message); return; }
+    setNova(null); carregar();
+  }
+  if (!clienteId || (!lista.length && !podeEditar)) return null;
+  const qd = t => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="panel-field">
+      <div className="panel-field-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>🚪 Visitas ({lista.length})</span>
+        {podeEditar && !nova && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNova({ quando: '', imovel: '' })}>+ Marcar visita</button>}
+      </div>
+      {nova && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}>
+          <input type="datetime-local" value={nova.quando} onChange={e => setNova({ ...nova, quando: e.target.value })} />
+          <input value={nova.imovel} onChange={e => setNova({ ...nova, imovel: e.target.value.slice(0, 120) })} placeholder="Código do imóvel ou endereço" style={{ minWidth: 180 }} />
+          <button type="button" className="btn btn-sm" onClick={marcar}>Marcar</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNova(null)}>Cancelar</button>
+          <div style={{ fontSize: 11, color: '#6b7280', width: '100%' }}>A confirmação sai pelo WhatsApp 6 horas antes, como as visitas marcadas na Central.</div>
+        </div>
+      )}
+      {lista.map(v => (
+        <div key={v.id} style={{ borderTop: '1px solid #f3f4f6', padding: '6px 0', fontSize: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span><b>{qd(v.quando)}</b>{v.imovel || v.lugar ? ' · ' + (v.imovel || v.lugar) : ''}</span>
+            <span style={{ color: v.status === 'feita' ? '#047857' : v.status === 'cancelada' || v.status === 'nao_compareceu' ? '#b91c1c' : '#6b7280' }}>{SIT[v.status] || v.status}</span>
+          </div>
+          {podeEditar && !['cancelada'].includes(v.status) && (
+            <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select value={v.resultado || ''} onChange={e => mudar(v, { resultado: e.target.value || null })} style={{ fontSize: 12 }}>
+                <option value="">Como foi?</option>
+                {RESULTADOS.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+              </select>
+              {v.status !== 'feita' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => mudar(v, { status: 'nao_compareceu' })}>Não compareceu</button>}
+              {new Date(v.quando).getTime() > Date.now() && <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.confirm('Cancelar esta visita?') && mudar(v, { status: 'cancelada' })}>Cancelar</button>}
+            </div>
+          )}
+          {v.atualizado_por && <div style={{ color: '#9ca3af', fontSize: 11 }}>por {v.atualizado_por}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
