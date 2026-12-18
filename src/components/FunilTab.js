@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import AmpulhetaAprovacao from './AmpulhetaAprovacao';
-import { ETAPAS_FUNIL, ETAPAS_LABEL, normModalidade } from '../constants';
+import { ETAPAS_FUNIL, ETAPAS_LABEL, ETAPAS_CAPTACAO, ETAPAS_CAPTACAO_LABEL, normModalidade, ehCaptacao } from '../constants';
 import { supabase } from '../supabaseClient';
 import BotaoFecharContrato from './BotaoFecharContrato';
 
@@ -14,9 +14,9 @@ function corretorDaEstrela(c) {
   return c.corretor || '';
 }
 
-function getEtapaAtual(c) {
-  for (let i = ETAPAS_FUNIL.length - 1; i >= 0; i--) {
-    if (c[ETAPAS_FUNIL[i]]) return ETAPAS_FUNIL[i];
+function getEtapaAtual(c, etapas = ETAPAS_FUNIL) {
+  for (let i = etapas.length - 1; i >= 0; i--) {
+    if (c[etapas[i]]) return etapas[i];
   }
   return null;
 }
@@ -30,6 +30,14 @@ const CORES_COMPRA = {
   contrato:     { bg: '#34d399', border: '#059669', dot: '#065f46', text: '#064e3b' },
   financiamento:{ bg: '#10b981', border: '#047857', dot: '#064e3b', text: '#fff' },
   recebimento:  { bg: '#059669', border: '#065f46', dot: '#064e3b', text: '#fff' },
+};
+
+const CORES_CAPTACAO = {
+  tratativa:    { bg: '#fff7ed', border: '#fed7aa', dot: '#fdba74', text: '#c2410c' },
+  agendamento:  { bg: '#ffedd5', border: '#fdba74', dot: '#fb923c', text: '#c2410c' },
+  visita:       { bg: '#fed7aa', border: '#fb923c', dot: '#f97316', text: '#9a3412' },
+  proposta:     { bg: '#fdba74', border: '#f97316', dot: '#ea580c', text: '#7c2d12' },
+  contrato:     { bg: '#fb923c', border: '#ea580c', dot: '#9a3412', text: '#fff' },
 };
 
 const CORES_LOCACAO = {
@@ -55,16 +63,16 @@ function whatsappLink(phone) {
   return `https://wa.me/${digits.startsWith('55') ? digits : '55' + digits}`;
 }
 
-function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeContrato, perfil, onAplicado, acompanhados }) {
-  const ativos = data.filter(c => c.ativo === 'S' && !c.recebido);
+function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeContrato, perfil, onAplicado, acompanhados, etapas = ETAPAS_FUNIL, rotulos = ETAPAS_LABEL, rotuloContrato = 'Contratos' }) {
+  const ativos = data.filter(c => c.ativo === 'S' && !c.recebido && !c.captado);
   const porEtapa = {};
-  ETAPAS_FUNIL.forEach(e => { porEtapa[e] = []; });
+  etapas.forEach(e => { porEtapa[e] = []; });
   ativos.forEach(c => {
-    const e = getEtapaAtual(c);
+    const e = getEtapaAtual(c, etapas);
     if (e) porEtapa[e].push(c);
   });
-  const semEtapa = ativos.filter(c => !getEtapaAtual(c));
-  const total = ativos.filter(c => getEtapaAtual(c)).length;
+  const semEtapa = ativos.filter(c => !getEtapaAtual(c, etapas));
+  const total = ativos.filter(c => getEtapaAtual(c, etapas)).length;
 
   const dragCard = useRef(null);
   const [dragOver, setDragOver] = useState(null);
@@ -74,11 +82,11 @@ function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeCon
     const card = dragCard.current;
     dragCard.current = null;
     setDragOver(null);
-    if (getEtapaAtual(card) === etapaDestino) return;
+    if (getEtapaAtual(card, etapas) === etapaDestino) return;
     const updates = {};
-    ETAPAS_FUNIL.forEach(e => { updates[e] = false; });
-    const idx = ETAPAS_FUNIL.indexOf(etapaDestino);
-    ETAPAS_FUNIL.slice(0, idx + 1).forEach(e => { updates[e] = true; });
+    etapas.forEach(e => { updates[e] = false; });
+    const idx = etapas.indexOf(etapaDestino);
+    etapas.slice(0, idx + 1).forEach(e => { updates[e] = true; });
     await supabase.from('negociacoes').update(updates).eq('id', card.id);
     if (onMoverCard) onMoverCard(card.id, updates);
   }
@@ -92,14 +100,14 @@ function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeCon
           <span style={{ fontWeight: 700, color: '#2563eb', fontSize: 16 }}>{total}</span>
         </div>
         <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 8, padding: '6px 14px', fontSize: 12 }}>
-          <span style={{ color: '#9ca3af' }}>Contratos </span>
+          <span style={{ color: '#9ca3af' }}>{rotuloContrato} </span>
           <span style={{ fontWeight: 700, color: '#059669', fontSize: 16 }}>{porEtapa['contrato']?.length || 0}</span>
         </div>
       </div>
 
       <div style={{ overflowX: 'auto', paddingBottom: 12 }}>
         <div style={{ display: 'flex', gap: 0, minWidth: 'max-content' }}>
-          {ETAPAS_FUNIL.map((etapa, idx) => {
+          {etapas.map((etapa, idx) => {
             const clientes = porEtapa[etapa] || [];
             const colors = coresMap[etapa];
             const isDragOver = dragOver === etapa;
@@ -112,7 +120,7 @@ function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeCon
                   <div style={{ background: colors.bg, border: `1px solid ${colors.border}`, borderRadius: '10px 10px 0 0', padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: 'none' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                       <span style={{ fontSize: 14 }}>{ICONS[etapa]}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: colors.text }}>{ETAPAS_LABEL[etapa]}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: colors.text }}>{rotulos[etapa]}</span>
                     </div>
                     <span style={{ background: colors.dot, color: '#fff', borderRadius: 20, padding: '1px 6px', fontSize: 10, fontWeight: 700 }}>{clientes.length}</span>
                   </div>
@@ -169,7 +177,7 @@ function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeCon
                     );})}
                   </div>
                 </div>
-                {idx < ETAPAS_FUNIL.length - 1 && (
+                {idx < etapas.length - 1 && (
                   <div style={{ display: 'flex', alignItems: 'center', paddingTop: 18, color: '#d1d5db', fontSize: 18, margin: '0 -1px' }}>›</div>
                 )}
               </div>
@@ -203,6 +211,7 @@ export default function FunilTab({ data, onOpenModal, onMoverCard, abaFunil, onS
   const doPapel = c => papel === 'todos' || (papel === 'corretor' ? comCorretor(c) : !comCorretor(c));
   const compras = data.filter(c => normModalidade(c.modalidade) === 'Comprador' && doPapel(c));
   const locacoes = data.filter(c => normModalidade(c.modalidade) === 'Locatário' && doPapel(c));
+  const captacoes = data.filter(c => ehCaptacao(c.modalidade) && doPapel(c)); // (Luis 18/12 06h57) quem tem o imóvel
   const [acompanhados, setAcompanhados] = useState(null);
   useEffect(() => {
     supabase.from('crm_acompanhamento').select('cliente_id').eq('ativo', true)
@@ -212,11 +221,11 @@ export default function FunilTab({ data, onOpenModal, onMoverCard, abaFunil, onS
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap', alignItems: 'center' }}>
-        {[['compra','🛒 Compra', compras.filter(c => c.ativo === 'S').length],['locacao','🔑 Locação', locacoes.filter(c => c.ativo === 'S').length]].map(([key, label, count]) => (
+        {[['compra','🛒 Compra', compras.filter(c => c.ativo === 'S').length],['locacao','🔑 Locação', locacoes.filter(c => c.ativo === 'S').length],['captacao','🏠 Captação', captacoes.filter(c => c.ativo === 'S' && !c.captado).length]].map(([key, label, count]) => (
           <button key={key} onClick={() => onSetAbaFunil && onSetAbaFunil(key)}
-            style={{ padding: '8px 20px', borderRadius: 8, border: `2px solid ${aba === key ? (key === 'compra' ? '#059669' : '#7c3aed') : '#e5e7eb'}`,
-              background: aba === key ? (key === 'compra' ? '#f0fdf4' : '#f5f3ff') : '#fff',
-              color: aba === key ? (key === 'compra' ? '#059669' : '#7c3aed') : '#6b7280',
+            style={{ padding: '8px 20px', borderRadius: 8, border: `2px solid ${aba === key ? ({ compra: '#059669', locacao: '#7c3aed', captacao: '#ea580c' })[key] : '#e5e7eb'}`,
+              background: aba === key ? ({ compra: '#f0fdf4', locacao: '#f5f3ff', captacao: '#fff7ed' })[key] : '#fff',
+              color: aba === key ? ({ compra: '#059669', locacao: '#7c3aed', captacao: '#ea580c' })[key] : '#6b7280',
               fontWeight: aba === key ? 700 : 500, fontSize: 14, cursor: 'pointer' }}>
             {label} <span style={{ marginLeft: 6, fontWeight: 700 }}>{count}</span>
           </button>
@@ -231,6 +240,7 @@ export default function FunilTab({ data, onOpenModal, onMoverCard, abaFunil, onS
       </div>
       {aba === 'compra' && <KanbanFunil titulo="Funil de Compra" data={compras} coresMap={CORES_COMPRA} onOpenModal={onOpenModal} onMoverCard={onMoverCard} podeContrato={podeContrato} perfil={perfil} onAplicado={onReload} acompanhados={acompanhados} />}
       {aba === 'locacao' && <KanbanFunil titulo="Funil de Locação" data={locacoes} coresMap={CORES_LOCACAO} onOpenModal={onOpenModal} onMoverCard={onMoverCard} podeContrato={podeContrato} perfil={perfil} onAplicado={onReload} acompanhados={acompanhados} />}
+      {aba === 'captacao' && <KanbanFunil titulo="Funil de Captação" data={captacoes} coresMap={CORES_CAPTACAO} etapas={ETAPAS_CAPTACAO} rotulos={ETAPAS_CAPTACAO_LABEL} rotuloContrato="Autorizações" onOpenModal={onOpenModal} onMoverCard={onMoverCard} podeContrato={podeContrato} perfil={perfil} onAplicado={onReload} acompanhados={acompanhados} />}
     </div>
   );
 }

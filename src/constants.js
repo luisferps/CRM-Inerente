@@ -50,6 +50,17 @@ export const ETAPAS_LABEL = {
   recebido: "Recebido",
 };
 
+// (Luis 18/12/2026 06h57) funil de captação: quem tem o imóvel (Vendedor, Locador). Mesmas marcas de etapa no banco, nomes da captação;
+// sem "pesquisa"; o imóvel captado sai do funil como ganho.
+export const ETAPAS_CAPTACAO = ["tratativa","agendamento","visita","proposta","contrato"];
+export const ETAPAS_CAPTACAO_LABEL = {
+  tratativa: "Primeiro contato",
+  agendamento: "Visita marcada",
+  visita: "Visita e fotos",
+  proposta: "Valor combinado",
+  contrato: "Autorização assinada",
+};
+
 export const STORAGE_ORIGENS = "crm_origens";
 export const STORAGE_IMOVEIS = "crm_imoveis";
 
