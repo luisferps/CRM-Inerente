@@ -216,6 +216,14 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
   const [mostrarNovoExternoCap, setMostrarNovoExternoCap] = useState(false);
   const [novoExternoCap, setNovoExternoCap] = useState({ nome: '', cpf: '', telefone: '' });
   const [salvandoExternoCap, setSalvandoExternoCap] = useState(false);
+  // (Itens 5 e 6 do CRM, 18/12/2026) corretores parceiros de fora (cadastro marcado como corretor) para a divisão da tratativa
+  const [corretoresFora, setCorretoresFora] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    supabase.from('clientes').select('id, nome, telefone, crm_empresas(nome)').eq('is_corretor', true).order('nome').limit(2000)
+      .then(({ data }) => { if (vivo) setCorretoresFora(data || []); });
+    return () => { vivo = false; };
+  }, []);
   // Carrega captadores externos (tabela do Supabase) para a divisão de captação.
   useEffect(() => {
     let vivo = true;
@@ -266,14 +274,16 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
   // Eixo 2 — é locação? (Locador ou Locatário; inclui o "Locação" legado)
   const isLocacao = ehLocacao(form.modalidade);
 
-  // ─── DIVISÃO DE COMISSÃO DA TRATATIVA (100% interno, sem externo) ───
+  // ─── DIVISÃO DE COMISSÃO DA TRATATIVA ───
   // Mesmo sistema da captação de imóveis: cada corretor dono da própria fatia,
   // trava sistêmica (só o dono ou diretor/gerente altera), estrela de dono da edição.
+  // (Itens 5 e 6, 18/12/2026) aceita o corretor parceiro de fora (tipo "externo", ligado ao cadastro dele), com 50% por padrão;
+  // a estrela fica sempre com alguém da casa; a fatia do parceiro só quem tem a estrela ou diretor/gerente mexe.
   const meuId = perfil?.id || null;
   const ehAlcadaSuperior = !!(perfil?.is_diretor || perfil?.is_gerente);
   const divisao = form.tratativa_divisao || [];
   const donoEdicaoId = form.tratativa_dono_edicao || null;
-  const podeEditarFatiaTrat = (item) => ehAlcadaSuperior || (!!meuId && item.id === meuId);
+  const podeEditarFatiaTrat = (item) => ehAlcadaSuperior || (item.tipo === 'externo' ? (!!meuId && meuId === (form.tratativa_dono_edicao || null)) : (!!meuId && item.id === meuId));
   const souDonoEdicaoTrat = !!meuId && meuId === donoEdicaoId;
   const podeTransferirEdicaoTrat = souDonoEdicaoTrat || ehAlcadaSuperior;
   // Quem pode SALVAR a edição: alçada superior, quem tem estrela (tratativa OU captação),
@@ -393,8 +403,31 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
       return { ...f, tratativa_divisao: det };
     });
   };
+  // parceiro de fora: entra com 50% e a parte da casa fica com os outros 50%, repartida como estava
+  const addParceiroFora = (cid) => {
+    const c = corretoresFora.find(x => x.id === cid);
+    if (!c || divisao.some(d => d.tipo === 'externo' && d.id === c.id)) return;
+    setForm(f => {
+      let casa = (f.tratativa_divisao || []).filter(d => d.tipo !== 'externo');
+      if (casa.length === 0) { const respId = f.corretor_id || meuId || null; if (respId) casa = [{ id: respId, nome: f.corretor || (perfil && perfil.nome) || 'Responsável', pct: 100 }]; }
+      const fora = (f.tratativa_divisao || []).filter(d => d.tipo === 'externo');
+      const restoFora = 100 - fora.reduce((s2, d) => s2 + (Number(d.pct) || 0), 0);
+      const novoPct = Math.min(50, Math.max(0, restoFora));
+      const somaCasa = casa.reduce((s2, d) => s2 + (Number(d.pct) || 0), 0) || 1;
+      const alvoCasa = restoFora - novoPct;
+      const casaNova = casa.map(d => ({ ...d, pct: Math.round((Number(d.pct) || 0) * alvoCasa / somaCasa) }));
+      if (casaNova.length) casaNova[0].pct += alvoCasa - casaNova.reduce((s2, d) => s2 + d.pct, 0);
+      const emp = c.crm_empresas && c.crm_empresas.nome;
+      const det = [...casaNova, ...fora, { tipo: 'externo', id: c.id, nome: c.nome, telefone: c.telefone || '', imobiliaria: emp || '', pct: novoPct, obs: '' }];
+      const dono = f.tratativa_dono_edicao && casaNova.some(d => d.id === f.tratativa_dono_edicao) ? f.tratativa_dono_edicao : (casaNova[0] ? casaNova[0].id : null);
+      return { ...f, tratativa_divisao: det, tratativa_dono_edicao: dono };
+    });
+  };
+  const setObsParceiro = (idx, val) => {
+    setForm(f => { const det = [...(f.tratativa_divisao || [])]; det[idx] = { ...det[idx], obs: String(val || '').slice(0, 200) }; return { ...f, tratativa_divisao: det }; });
+  };
   const definirDonoEdicaoTrat = (item) => {
-    if (!podeTransferirEdicaoTrat) return;
+    if (!podeTransferirEdicaoTrat || item.tipo === 'externo') return;
     setForm(f => ({ ...f, tratativa_dono_edicao: item.id }));
   };
 
@@ -1713,6 +1746,13 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
                 .filter(c => (c.supabaseId || c.id) && !divisao.some(d => d.id === (c.supabaseId || c.id)))
                 .map(c => <option key={c.supabaseId || c.id} value={c.supabaseId || c.id}>{c.nome}</option>)}
             </select>
+            {(ehAlcadaSuperior || souDonoEdicaoTrat || !donoEdicaoId) && (
+              <select value="" onChange={e => { if (e.target.value) { addParceiroFora(e.target.value); e.target.value = ''; } }} style={{ width: '100%', marginBottom: 8 }}>
+                <option value="">+ Corretor parceiro de fora (50%)...</option>
+                {corretoresFora.filter(c => !divisao.some(d => d.tipo === 'externo' && d.id === c.id))
+                  .map(c => <option key={c.id} value={c.id}>{c.nome}{c.crm_empresas && c.crm_empresas.nome ? ` (${c.crm_empresas.nome})` : ''}</option>)}
+              </select>
+            )}
 
             {divisao.length >= 1 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1720,18 +1760,23 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
                   const posso = podeEditarFatiaTrat(item);
                   const ehDono = item.id === donoEdicaoId;
                   return (
-                    <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', borderRadius: 10, padding: '8px 12px', border: '1px solid #e5e7eb' }}>
+                    <div key={(item.tipo || 'casa') + item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, background: item.tipo === 'externo' ? '#f5f3ff' : '#fff', borderRadius: 10, padding: '8px 12px', border: '1px solid #e5e7eb', flexWrap: 'wrap' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span
+                          {item.tipo !== 'externo' && <span
                             onClick={() => definirDonoEdicaoTrat(item)}
                             title={ehDono ? 'Dono da edição (comanda a tratativa)' : (podeTransferirEdicaoTrat ? 'Passar o dono da edição para este corretor' : 'Só o dono atual ou diretor/gerente transfere')}
                             style={{ fontSize: 15, lineHeight: 1, cursor: (podeTransferirEdicaoTrat && !ehDono) ? 'pointer' : 'default', opacity: ehDono ? 1 : (podeTransferirEdicaoTrat ? 0.35 : 0.2), userSelect: 'none' }}>
                             {ehDono ? '⭐' : '☆'}
-                          </span>
+                          </span>}
                           {item.nome}
+                          {item.tipo === 'externo' && <span style={{ fontSize: 10.5, color: '#6d28d9', fontWeight: 500 }}>parceiro de fora{item.imobiliaria ? ' · ' + item.imobiliaria : ''}</span>}
                           {!posso && <span style={{ fontSize: 10.5, color: '#9ca3af', fontWeight: 500 }}>🔒</span>}
                         </div>
+                        {item.tipo === 'externo' && (
+                          <input value={item.obs || ''} disabled={!posso} onChange={e => setObsParceiro(idx, e.target.value)} placeholder="Comissão combinada diferente? Anote aqui"
+                            style={{ marginTop: 4, width: '100%', fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid #d1d5db' }} />
+                        )}
                       </div>
                       {divisao.length > 1 && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>

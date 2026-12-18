@@ -197,8 +197,12 @@ function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeCon
 
 export default function FunilTab({ data, onOpenModal, onMoverCard, abaFunil, onSetAbaFunil, podeContrato, perfil, onReload }) {
   const aba = abaFunil || 'compra';
-  const compras = data.filter(c => normModalidade(c.modalidade) === 'Comprador');
-  const locacoes = data.filter(c => normModalidade(c.modalidade) === 'Locatário');
+  // (Itens 5 e 6 do CRM, 18/12/2026) um funil só, com filtro: cliente direto ou com corretor (papel da negociação)
+  const [papel, setPapel] = useState('todos');
+  const comCorretor = c => c.papel === 'corretor_cliente' || c.papel === 'corretor_imovel';
+  const doPapel = c => papel === 'todos' || (papel === 'corretor' ? comCorretor(c) : !comCorretor(c));
+  const compras = data.filter(c => normModalidade(c.modalidade) === 'Comprador' && doPapel(c));
+  const locacoes = data.filter(c => normModalidade(c.modalidade) === 'Locatário' && doPapel(c));
   const [acompanhados, setAcompanhados] = useState(null);
   useEffect(() => {
     supabase.from('crm_acompanhamento').select('cliente_id').eq('ativo', true)
@@ -207,7 +211,7 @@ export default function FunilTab({ data, onOpenModal, onMoverCard, abaFunil, onS
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap', alignItems: 'center' }}>
         {[['compra','🛒 Compra', compras.filter(c => c.ativo === 'S').length],['locacao','🔑 Locação', locacoes.filter(c => c.ativo === 'S').length]].map(([key, label, count]) => (
           <button key={key} onClick={() => onSetAbaFunil && onSetAbaFunil(key)}
             style={{ padding: '8px 20px', borderRadius: 8, border: `2px solid ${aba === key ? (key === 'compra' ? '#059669' : '#7c3aed') : '#e5e7eb'}`,
@@ -215,6 +219,13 @@ export default function FunilTab({ data, onOpenModal, onMoverCard, abaFunil, onS
               color: aba === key ? (key === 'compra' ? '#059669' : '#7c3aed') : '#6b7280',
               fontWeight: aba === key ? 700 : 500, fontSize: 14, cursor: 'pointer' }}>
             {label} <span style={{ marginLeft: 6, fontWeight: 700 }}>{count}</span>
+          </button>
+        ))}
+        <span style={{ flex: 1 }} />
+        {[['todos', 'Todos'], ['cliente', 'Cliente direto'], ['corretor', 'Com corretor']].map(([k, rot]) => (
+          <button key={k} onClick={() => setPapel(k)}
+            style={{ padding: '6px 12px', borderRadius: 8, border: `1px solid ${papel === k ? '#2563eb' : '#e5e7eb'}`, background: papel === k ? '#eff6ff' : '#fff', color: papel === k ? '#1d4ed8' : '#6b7280', fontSize: 13, fontWeight: papel === k ? 600 : 500, cursor: 'pointer' }}>
+            {rot}
           </button>
         ))}
       </div>

@@ -296,9 +296,9 @@ export default function App() {
     const divC = Array.isArray(neg?.captacao_divisao) ? neg.captacao_divisao : [];
     const meuId = perfil?.id || null;
     // Participante em QUALQUER divisão (tratativa ou captação; externos não contam como "eu")
-    const souPartT = !!(meuId && divT.some(d => d.id === meuId));
+    const souPartT = !!(meuId && divT.some(d => d.tipo !== 'externo' && d.id === meuId)); // parceiro de fora não é login da casa
     const souPartC = !!(meuId && divC.some(d => d.tipo !== 'externo' && d.id === meuId));
-    const outrosT = divT.filter(d => d.id !== meuId).map(d => ({ ...d }));
+    const outrosT = divT.filter(d => d.tipo !== 'externo' && d.id !== meuId).map(d => ({ ...d }));
     const outrosC = divC.filter(d => !(d.tipo !== 'externo' && d.id === meuId)).map(d => ({ ...d }));
     const temOutroInterno = outrosT.length > 0 || outrosC.some(d => d.tipo === 'interno');
     // Regra da divisão: se participo e existe OUTRO corretor interno, "excluir" = SAIR do

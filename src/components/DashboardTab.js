@@ -221,6 +221,7 @@ const NOME_SITUACAO = { 'sem etapa': 'Sem etapa', tratativa: 'Tratativa', pesqui
 function FunilPeriodo() {
   const [dias, setDias] = useState(30);
   const [corretor, setCorretor] = useState('');
+  const [papel, setPapel] = useState(''); // (Itens 5 e 6) relatório separado: cliente direto ou com corretor
   const [equipe, setEquipe] = useState([]);
   const [linhas, setLinhas] = useState([]);
   const [saidas, setSaidas] = useState([]); // (Item 4) ganhos, adiados, perdidos por motivo e etapa, voltas do adiado
@@ -233,11 +234,11 @@ function FunilPeriodo() {
     const ate = new Date(); const de = new Date(Date.now() - dias * 86400e3);
     const f = d => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
     setErro('');
-    supabase.rpc('relatorio_funil', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null })
+    supabase.rpc('relatorio_funil', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null, p_papel: papel || null })
       .then(({ data, error }) => { if (error) { setErro(error.message); setLinhas([]); } else setLinhas((data || []).filter(l => l.entraram || l.avancaram || l.perdidas)); });
-    supabase.rpc('relatorio_saidas', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null })
+    supabase.rpc('relatorio_saidas', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null, p_papel: papel || null })
       .then(({ data, error }) => setSaidas(error ? [] : (data || []).filter(l => l.quantidade > 0)));
-  }, [dias, corretor]);
+  }, [dias, corretor, papel]);
   const td = { padding: '6px 8px', borderTop: '1px solid #e5e7eb', fontSize: 13 };
   return (
     <div className="dash-section" style={{ marginBottom: 16 }}>
@@ -249,6 +250,9 @@ function FunilPeriodo() {
         <select value={corretor} onChange={e => setCorretor(e.target.value)} style={{ fontSize: 12 }}>
           <option value="">Todos os corretores</option>
           {equipe.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+        </select>
+        <select value={papel} onChange={e => setPapel(e.target.value)} style={{ fontSize: 12 }}>
+          <option value="">Cliente direto e com corretor</option><option value="cliente">Só cliente direto</option><option value="corretor">Só com corretor</option>
         </select>
       </div>
       {erro && <div style={{ color: '#b91c1c', fontSize: 12 }}>Não consegui ler o funil: {erro}</div>}

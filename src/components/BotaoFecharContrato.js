@@ -90,7 +90,8 @@ export default function BotaoFecharContrato({ neg, podeContrato, variant = 'row'
       const divisaoTrat = Array.isArray(neg.tratativa_divisao) ? neg.tratativa_divisao : [];
       if (divisaoTrat.length > 0) {
         divisaoTrat.forEach((d, i) => {
-          participantes.push({ venda_id: venda.id, papel: 'corretor', nome: d.nome || '', pessoa_id: d.id || null, pct: Number(d.pct) || 0, interno: true, ordem: i });
+          participantes.push({ venda_id: venda.id, papel: 'corretor', nome: d.nome || '', pessoa_id: d.id || null, pct: Number(d.pct) || 0, interno: d.tipo !== 'externo', ordem: i
+          }); // (Itens 5 e 6) parceiro de fora entra como corretor de fora (interno: false)
         });
       } else if (neg.corretor) {
         participantes.push({ venda_id: venda.id, papel: 'corretor', nome: neg.corretor, pessoa_id: neg.corretor_id || null, pct: 100, interno: true, ordem: 0 });
