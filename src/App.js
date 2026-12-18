@@ -58,7 +58,6 @@ function splitForm(form) {
     ultimo_contato: form.ultimo_contato || null,
     prox_contato: form.prox_contato || null,
     final_contato: form.final_contato || null,
-    prorrogacao: form.prorrogacao || null,
     ativo: form.ativo,
     motivo_desistencia: form.ativo === 'S' ? '' : (form.saida === 'adiado' ? null : (form.motivo_codigo ? '' : form.motivo_desistencia)),
     // (Item 4 do CRM) saída do funil; o banco completa o texto do motivo e apaga tudo quando volta para o funil

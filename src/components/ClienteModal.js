@@ -22,7 +22,7 @@ const emptyForm = {
   valor: '', detalhes: '', detalhes_externos: '', localizacao: '',
   proxima_acao: '', imoveis_visitados: '',
   permuta: false, permuta_desc: '',
-  ultimo_contato: '', prox_contato: '', final_contato: '', prorrogacao: '',
+  ultimo_contato: '', prox_contato: '', final_contato: '',
   solicitar_parceria: false,
   tratativa: false, pesquisa: false, agendamento: false, visita: false,
   proposta: false, contrato: false, financiamento: false, recebimento: false, recebido: false,
