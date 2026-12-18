@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { supabase } from '../supabaseClient';
 import { ETAPAS_FUNIL, ETAPAS_LABEL, normModalidade } from '../constants';
 
 const PERIODOS = [
@@ -215,6 +216,60 @@ function OrigemAnalise({ data }) {
   );
 }
 
+// (Item 3 do CRM, 18/12/2026) funil do período pelo histórico das etapas: entraram, avançaram, perdidas e tempo médio
+const NOME_SITUACAO = { 'sem etapa': 'Sem etapa', tratativa: 'Tratativa', pesquisa: 'Pesquisa', agendamento: 'Agendamento', visita: 'Visita', proposta: 'Proposta', contrato: 'Contrato', financiamento: 'Financiamento', recebimento: 'Recebimento', recebido: 'Recebido', finalizada: 'Finalizada', 'ciclo até recebido': 'Até recebido' };
+function FunilPeriodo() {
+  const [dias, setDias] = useState(30);
+  const [corretor, setCorretor] = useState('');
+  const [equipe, setEquipe] = useState([]);
+  const [linhas, setLinhas] = useState([]);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    supabase.from('perfis_equipe').select('id, nome, is_corretor, is_gerente, is_diretor').order('nome')
+      .then(({ data }) => setEquipe((data || []).filter(p => p.is_corretor || p.is_gerente || p.is_diretor)));
+  }, []);
+  useEffect(() => {
+    const ate = new Date(); const de = new Date(Date.now() - dias * 86400e3);
+    const f = d => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    setErro('');
+    supabase.rpc('relatorio_funil', { p_de: f(de), p_ate: f(ate), p_corretor: corretor || null })
+      .then(({ data, error }) => { if (error) { setErro(error.message); setLinhas([]); } else setLinhas((data || []).filter(l => l.entraram || l.avancaram || l.perdidas)); });
+  }, [dias, corretor]);
+  const td = { padding: '6px 8px', borderTop: '1px solid #e5e7eb', fontSize: 13 };
+  return (
+    <div className="dash-section" style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+        <div className="dash-section-title" style={{ margin: 0 }}>Funil do período</div>
+        <select value={dias} onChange={e => setDias(Number(e.target.value))} style={{ fontSize: 12 }}>
+          <option value={7}>Últimos 7 dias</option><option value={30}>Últimos 30 dias</option><option value={90}>Últimos 90 dias</option><option value={365}>Último ano</option>
+        </select>
+        <select value={corretor} onChange={e => setCorretor(e.target.value)} style={{ fontSize: 12 }}>
+          <option value="">Todos os corretores</option>
+          {equipe.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+        </select>
+      </div>
+      {erro && <div style={{ color: '#b91c1c', fontSize: 12 }}>Não consegui ler o funil: {erro}</div>}
+      {!erro && !linhas.length && <div style={{ color: '#9ca3af', fontSize: 13 }}>Nenhum movimento de etapa no período. O registro das etapas começou em 18/12/2026.</div>}
+      {!!linhas.length && (
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr style={{ color: '#6b7280', fontSize: 12, textAlign: 'left' }}><th style={{ padding: '4px 8px' }}>Etapa</th><th>Entraram</th><th>Avançaram</th><th>Perdidas</th><th>Tempo médio</th></tr></thead>
+          <tbody>
+            {linhas.map(l => (
+              <tr key={l.situacao} style={l.situacao === 'ciclo até recebido' ? { color: '#6b7280' } : null}>
+                <td style={td}>{NOME_SITUACAO[l.situacao] || l.situacao}</td>
+                <td style={td}>{l.entraram ?? ''}</td>
+                <td style={td}>{l.avancaram ?? ''}</td>
+                <td style={td}>{l.perdidas ?? ''}</td>
+                <td style={td} title={l.media_dias_uteis != null ? `${String(l.media_dias_uteis).replace('.', ',')} dias úteis` : ''}>{l.media_dias != null ? `${String(l.media_dias).replace('.', ',')} d` : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardTab({ data }) {
   const [periodo, setPeriodo] = useState('mes');
   const filtered = useMemo(() => filtrarPorPeriodo(data, periodo), [data, periodo]);
@@ -263,6 +318,7 @@ export default function DashboardTab({ data }) {
 
   return (
     <>
+      <FunilPeriodo />
       {/* Filtro de período */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
         {PERIODOS.map(p => (
