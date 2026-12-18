@@ -150,10 +150,10 @@ function SaidaDoFunil({ form, set, motivos, erros, hoje, podeAcrescentar, aoAcre
         </div>
       ) : (
         <div style={{ marginTop: 8 }}>
-          <label className="form-label">Voltar a procurar em</label>
+          <label className="form-label">Voltar a procurar em (se o cliente disse quando)</label>
           <input type="date" className="form-input" min={hoje} value={String(form.adiado_ate || '').slice(0, 10)} onChange={e => set('adiado_ate', e.target.value)}
             style={erros && erros.adiado_ate ? { borderColor: '#dc2626' } : undefined} />
-          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Na data, volta sozinha para o funil com "Retomar". Se o cliente escrever antes, volta na hora.</div>
+          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Sem data, vale o padrão do sistema: volta em 90 dias. Na data, volta sozinha para o funil com "Retomar". Se o cliente escrever antes, volta na hora.</div>
           <label className="form-label" style={{ marginTop: 8 }}>O que o cliente disse</label>
           <input className="form-input" value={form.saida_evidencia || ''} maxLength={300} placeholder='Ex.: "só no ano que vem, depois que vender o meu"' onChange={e => set('saida_evidencia', e.target.value)} />
         </div>
@@ -797,7 +797,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
     if (!soNaTratativa && (form.valor === '' || form.valor === null || form.valor === undefined)) errs.valor = true;
     // (Item 4) fora do funil: Perdido pede motivo da lista; Adiado pede a data de voltar (depois de hoje)
     if (!isCaptacao && form.ativo === 'N') {
-      if (form.saida === 'adiado') { if (!form.adiado_ate || String(form.adiado_ate).slice(0, 10) <= hoje) errs.adiado_ate = true; }
+      if (form.saida === 'adiado') { if (form.adiado_ate && String(form.adiado_ate).slice(0, 10) <= hoje) errs.adiado_ate = true; } // sem data: padrão do sistema (90 dias)
       else if (!form.motivo_codigo) errs.motivo_codigo = true;
     }
     return errs;
