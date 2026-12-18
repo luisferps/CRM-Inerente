@@ -83,7 +83,7 @@ function EtapaHistorico({ negociacaoId }) {
   const [movs, setMovs] = useState([]);
   useEffect(() => {
     if (!negociacaoId) return;
-    supabase.from('negociacoes_etapa').select('situacao, dias_na_situacao, dias_uteis_na_situacao, prazo_dias_uteis, vencido, aproximada').eq('negociacao_id', negociacaoId).maybeSingle()
+    supabase.from('negociacoes_etapa').select('situacao, dias_na_situacao, dias_uteis_na_situacao, dias_uteis_parado, prazo_dias_uteis, vencido, aproximada').eq('negociacao_id', negociacaoId).maybeSingle()
       .then(({ data }) => setAtual(data || null));
     supabase.from('negociacao_etapas_mov').select('id, de, para, mudou, autor, origem, atualizado_em, nulo, aproximada').eq('negociacao_id', negociacaoId).order('atualizado_em', { ascending: false }).limit(20)
       .then(({ data }) => setMovs((data || []).filter(m => !m.nulo || (m.mudou && m.mudou.segurado))));
@@ -98,7 +98,7 @@ function EtapaHistorico({ negociacaoId }) {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
           <span className="panel-field-value" style={{ fontWeight: 600 }}>{nome(atual.situacao)}</span>
           <span style={{ fontSize: 12, color: '#6b7280' }}>há {atual.dias_na_situacao} dia{atual.dias_na_situacao === 1 ? '' : 's'} ({atual.dias_uteis_na_situacao} útei{atual.dias_uteis_na_situacao === 1 ? 'l' : 's'}){atual.aproximada ? ' · data aproximada' : ''}</span>
-          {atual.prazo_dias_uteis && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, background: atual.vencido ? '#fee2e2' : '#ecfdf5', color: atual.vencido ? '#b91c1c' : '#047857' }}>prazo de {atual.prazo_dias_uteis} dias úteis{atual.vencido ? ' vencido' : ''}</span>}
+          {atual.prazo_dias_uteis && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, background: atual.vencido ? '#fee2e2' : '#ecfdf5', color: atual.vencido ? '#b91c1c' : '#047857' }}>{atual.vencido ? `sem contato há ${atual.dias_uteis_parado} dias úteis · prazo de ${atual.prazo_dias_uteis} vencido` : `prazo de ${atual.prazo_dias_uteis} dias úteis`}</span>}
         </div>
       )}
       {!!movs.length && (
