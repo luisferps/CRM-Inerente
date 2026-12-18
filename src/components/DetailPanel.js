@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
-import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL } from '../constants';
+import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL, ETAPAS_CAPTACAO, ETAPAS_CAPTACAO_LABEL, ehCaptacao } from '../constants';
 import { ImoveisApresentados, MarcaContato, FichaCorretor, CorretorOutraPonta, Visitas } from './ParceriaCorretor';
 
 function Field({ label, value }) {
@@ -289,19 +289,19 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
       {cliente.ativo === 'N' && !cliente.saida && <Field label="❌ Motivo Desistência" value={cliente.motivo_desistencia} />}
       <SaidaFunil neg={cliente} />
 
-      {cliente.modalidade !== 'Venda' && (
+      {(() => { const cap = ehCaptacao(cliente.modalidade); const etapas = cap ? ETAPAS_CAPTACAO : ETAPAS_FUNIL_COMPLETO; const rot = cap ? ETAPAS_CAPTACAO_LABEL : ETAPAS_LABEL; return (
         <div className="panel-section">
-          <div className="panel-section-title">Funil</div>
-          {ETAPAS_FUNIL_COMPLETO.map(e => (
+          <div className="panel-section-title">{cap ? 'Funil de captação' : 'Funil'}</div>
+          {etapas.map(e => (
             <div key={e} className={`funil-step ${cliente[e] ? 'done' : ''}`}
               onClick={() => podeEditar && onToggleFunil(cliente.id, e, !cliente[e])}
               style={{ cursor: podeEditar ? 'pointer' : 'default' }}>
               <div className="funil-check">{cliente[e] && <span style={{ fontSize: 10, color: '#fff', fontWeight: 700 }}>✓</span>}</div>
-              <span>{ETAPAS_LABEL[e]}</span>
+              <span>{rot[e]}</span>
             </div>
           ))}
         </div>
-      )}
+      ); })()}
 
       <div className="panel-section">
         <div className="panel-section-title">Histórico de Tratativas {historico.length > 0 && `(${historico.length})`}</div>
