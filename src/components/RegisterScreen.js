@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { concluirCadastro, RESULTADO } from '../lib/cadastroPerfil';
 
 export default function RegisterScreen({ onBack }) {
   const [form, setForm] = useState({ nome: '', email: '', senha: '', telefone: '', cpf: '', creci: '', data_entrada: '' });
   const [saving, setSaving] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState(null); // null | 'enviado' | 'pendente_email'
 
   function set(key, val) { setForm(f => ({ ...f, [key]: val })); }
 
@@ -15,37 +16,22 @@ export default function RegisterScreen({ onBack }) {
     if (form.senha.length < 6) return alert('Senha deve ter pelo menos 6 caracteres.');
     setSaving(true);
 
-    const { data, error } = await supabase.auth.signUp({
-      email: form.email,
-      password: form.senha,
-    });
+    // PASSO 1 da blindagem (R28): conta e perfil são conferidos separadamente — sem sucesso falso.
+    const r = await concluirCadastro(supabase, form);
+    if (r.resultado === RESULTADO.ERRO) { alert(r.mensagem); setSaving(false); return; }
 
-    if (error) { alert('Erro: ' + error.message); setSaving(false); return; }
-
-    const { error: perfErr } = await supabase.from('perfis').insert({
-      id: data.user.id,
-      nome: form.nome,
-      email: form.email,
-      telefone: form.telefone,
-      cpf: form.cpf,
-      creci: form.creci,
-      data_entrada: form.data_entrada || null,
-      role: 'corretor',
-      aprovado: false,
-    });
-
-    if (perfErr) { alert('Erro ao salvar perfil: ' + perfErr.message); setSaving(false); return; }
-
-    setSuccess(true);
+    setSuccess(r.resultado);
     setSaving(false);
   }
 
   if (success) return (
     <div style={{ minHeight: '100vh', background: '#f5f6fa', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Inter, sans-serif' }}>
       <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 14, padding: '40px 36px', width: '100%', maxWidth: 420, textAlign: 'center' }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
-        <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Cadastro enviado!</div>
-        <div style={{ fontSize: 14, color: '#6b7280', marginBottom: 24 }}>Seu cadastro foi enviado para aprovação do gerente. Você receberá acesso em breve.</div>
+        <div style={{ fontSize: 48, marginBottom: 16 }}>{success === RESULTADO.PENDENTE_EMAIL ? '📧' : '✅'}</div>
+        <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>{success === RESULTADO.PENDENTE_EMAIL ? 'Conta criada!' : 'Cadastro enviado!'}</div>
+        <div style={{ fontSize: 14, color: '#6b7280', marginBottom: 24 }}>{success === RESULTADO.PENDENTE_EMAIL
+          ? 'Confirme seu e-mail para concluir o envio do seu cadastro para aprovação.'
+          : 'Seu cadastro foi enviado para aprovação do gerente. Você receberá acesso em breve.'}</div>
         <button onClick={onBack} style={{ background: '#2563eb', color: '#fff', border: 'none', borderRadius: 7, padding: '10px 24px', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Voltar ao login</button>
       </div>
     </div>
