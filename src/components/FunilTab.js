@@ -144,6 +144,8 @@ function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeCon
                           <div style={{ fontSize: 11, fontWeight: 700, color: '#1a1a2e', lineHeight: 1.3, flex: 1 }}>
                             {c.nome.split(' ').slice(0, 2).join(' ')}
                             {acompanhados && acompanhados.has(String(c.cliente_real_id)) && <span title="Acompanhado pela IA no WhatsApp" style={{ marginLeft: 4 }}>🤖</span>}
+                            {(c.is_corretor || c.papel === 'corretor_cliente' || c.papel === 'corretor_imovel') && <span title="Atendimento com corretor parceiro" style={{ marginLeft: 4, fontSize: 9, fontWeight: 700, color: '#c2410c', background: '#ffedd5', padding: '1px 5px', borderRadius: 4, verticalAlign: 'middle' }}>Corretor</span>}
+                            {c.e_construtora && <span title="Construtora ou dona do imóvel" style={{ marginLeft: 4, fontSize: 9, fontWeight: 700, color: '#1e40af', background: '#dbeafe', padding: '1px 5px', borderRadius: 4, verticalAlign: 'middle' }}>Construtora</span>}
                             <AmpulhetaAprovacao clienteId={c.id} perfil={perfil} onAplicado={onAplicado} />
                           </div>
                           {wa && (

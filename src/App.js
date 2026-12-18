@@ -219,6 +219,7 @@ export default function App() {
         entrada: cliente.entrada || '',
         origem: cliente.origem || '',
         is_corretor: cliente.is_corretor || false,
+        e_construtora: cliente.e_construtora || false, // (Itens 5 e 6) marca do contato no cadastro
       };
     });
   }, [clientes, negociacoes]);
