@@ -76,6 +76,46 @@ function OutrosTelefones({ clienteId, podeEditar }) {
   );
 }
 
+// (Item 3 do CRM, 18/12/2026) etapa atual, há quantos dias, prazo e a linha do tempo das etapas
+const NOME_ETAPA = { 'sem etapa': 'Sem etapa', tratativa: 'Tratativa', pesquisa: 'Pesquisa', agendamento: 'Agendamento', visita: 'Visita', proposta: 'Proposta', contrato: 'Contrato', financiamento: 'Financiamento', recebimento: 'Recebimento', recebido: 'Recebido', finalizada: 'Finalizada' };
+function EtapaHistorico({ negociacaoId }) {
+  const [atual, setAtual] = useState(null);
+  const [movs, setMovs] = useState([]);
+  useEffect(() => {
+    if (!negociacaoId) return;
+    supabase.from('negociacoes_etapa').select('situacao, dias_na_situacao, dias_uteis_na_situacao, dias_uteis_parado, prazo_dias_uteis, vencido, aproximada').eq('negociacao_id', negociacaoId).maybeSingle()
+      .then(({ data }) => setAtual(data || null));
+    supabase.from('negociacao_etapas_mov').select('id, de, para, mudou, autor, origem, atualizado_em, nulo, aproximada').eq('negociacao_id', negociacaoId).order('atualizado_em', { ascending: false }).limit(20)
+      .then(({ data }) => setMovs((data || []).filter(m => !m.nulo || (m.mudou && m.mudou.segurado))));
+  }, [negociacaoId]);
+  if (!negociacaoId || (!atual && !movs.length)) return null;
+  const nome = s => NOME_ETAPA[s] || s || '—';
+  const quando = t => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="panel-field">
+      <div className="panel-field-label">📊 Etapa</div>
+      {atual && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
+          <span className="panel-field-value" style={{ fontWeight: 600 }}>{nome(atual.situacao)}</span>
+          <span style={{ fontSize: 12, color: '#6b7280' }}>há {atual.dias_na_situacao} dia{atual.dias_na_situacao === 1 ? '' : 's'} ({atual.dias_uteis_na_situacao} útei{atual.dias_uteis_na_situacao === 1 ? 'l' : 's'}){atual.aproximada ? ' · data aproximada' : ''}</span>
+          {atual.prazo_dias_uteis && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, background: atual.vencido ? '#fee2e2' : '#ecfdf5', color: atual.vencido ? '#b91c1c' : '#047857' }}>{atual.vencido ? `sem contato há ${atual.dias_uteis_parado} dias úteis · prazo de ${atual.prazo_dias_uteis} vencido` : `prazo de ${atual.prazo_dias_uteis} dias úteis`}</span>}
+        </div>
+      )}
+      {!!movs.length && (
+        <div style={{ marginTop: 6, fontSize: 12, lineHeight: 1.6 }}>
+          {movs.map(m => (
+            <div key={m.id} style={{ borderTop: '1px solid #f3f4f6', padding: '3px 0', color: m.aproximada || m.nulo ? '#9ca3af' : '#374151' }}>
+              {m.aproximada ? `${new Date(m.atualizado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} · ${nome(m.para)} (data aproximada)`
+                : m.mudou && m.mudou.segurado ? `${quando(m.atualizado_em)} · ${m.autor} tentou desmarcar ${Object.keys(m.mudou.segurado).map(nome).join(', ')}: segurado`
+                : `${quando(m.atualizado_em)} · ${m.de ? nome(m.de) + ' → ' : ''}${nome(m.para)} · ${m.autor || 'sistema'}${m.origem && m.origem !== 'tela' ? ' · ' + m.origem : ''}${m.mudou && m.mudou.motivo ? ' · ' + m.mudou.motivo : ''}`}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, onClose, onNovaNegociacao, podeEditar }) {
   const [historico, setHistorico] = useState([]);
   const [loadingHist, setLoadingHist] = useState(false);
@@ -148,6 +188,7 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
       )}
 
       <OutrosTelefones clienteId={cliente.cliente_real_id} podeEditar={podeEditar} />
+      <EtapaHistorico negociacaoId={cliente.negociacao_id} />
 
       <Field label="📧 Email" value={cliente.email} />
       <Field label="📅 Entrada" value={cliente.entrada} />
