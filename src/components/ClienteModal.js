@@ -1614,10 +1614,13 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
               <label className="form-label">Localização *</label>
               <input value={form.localizacao} onChange={e => set('localizacao', e.target.value)} placeholder="Região, bairro..." style={errStyle('localizacao')} />
             </div>
-            <div>
-              <label className="form-label">Imóveis Visitados</label>
-              <input value={form.imoveis_visitados} onChange={e => set('imoveis_visitados', e.target.value)} />
-            </div>
+            {form.imoveis_visitados && (
+              <div>
+                {/* (Itens 5 e 6, fase 5) os imóveis visitados vêm da lista de visitas e de imóveis apresentados; este texto é o que foi anotado antes */}
+                <label className="form-label">Imóveis visitados (anotado antes da lista)</label>
+                <div style={{ fontSize: 13, color: '#374151', padding: '6px 0' }}>{form.imoveis_visitados}</div>
+              </div>
+            )}
             <div>
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input type="checkbox" checked={!!form.permuta} onChange={e => set('permuta', e.target.checked)} style={{ width: 'auto' }} />
