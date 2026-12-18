@@ -42,7 +42,7 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
 
   useEffect(() => {
     if (!transferModal) return;
-    supabase.from('perfis').select('id, nome, role, is_gerente, is_corretor').eq('aprovado', true).order('nome')
+    supabase.from('perfis_equipe').select('id, nome, role, is_gerente, is_corretor').eq('aprovado', true).order('nome')
       .then(({ data }) => setCorretores((data || []).filter(p => p.is_gerente || p.is_corretor)));
   }, [transferModal]);
 
