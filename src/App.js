@@ -23,6 +23,7 @@ import CaptacaoTab from './components/CaptacaoTab';
 import LeadsPortalTab from './components/LeadsPortalTab';
 import DisponibilidadeTab from './components/DisponibilidadeTab';
 import MateriaisCorretoresTab from './components/MateriaisCorretoresTab';
+import ClientesParceirosTab from './components/ClientesParceirosTab';
 
 // Telefone padrão: 11 dígitos (DDD + número), sem o 55. O 55 entra só no envio ao WhatsApp.
 function so11(x) {
@@ -397,6 +398,7 @@ export default function App() {
     ['leadsportal', '📥 Leads Portal', 'diretor'],
     ['disponibilidade', '📡 Disponibilidade', 'diretor'],
     ['materiaiscorretores', '🤝 Materiais de corretores', 'diretor'],
+    ['clientesparceiros', '🤝 Clientes de parceiros', 'diretor'], // (Luis 23/12/2026, PEND-123) a quarentena: fora do funil
     ['perfil', '👤 Perfil'],
   ];
 
@@ -479,6 +481,7 @@ export default function App() {
             {tab === 'leadsportal' && isDiretor && <LeadsPortalTab />}
             {tab === 'disponibilidade' && isDiretor && <DisponibilidadeTab />}
             {tab === 'materiaiscorretores' && isDiretor && <MateriaisCorretoresTab />}
+            {tab === 'clientesparceiros' && isDiretor && <ClientesParceirosTab />}
             {tab === 'perfil' && <PerfilTab perfil={perfil} onUpdate={setPerfil} />}
             {tab === 'transferencias' && <TransferenciasTab perfil={perfil} />}
           </>
