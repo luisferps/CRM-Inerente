@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL, ETAPAS_CAPTACAO, ETAPAS_CAPTACAO_LABEL, ehCaptacao } from '../constants';
 import { ImoveisApresentados, MarcaContato, FichaCorretor, CorretorOutraPonta, Visitas } from './ParceriaCorretor';
-import { linkWhats } from '../telefone';
+import { linkWhats } from '../lib/telefone';
 
 function Field({ label, value }) {
   if (!value) return null;

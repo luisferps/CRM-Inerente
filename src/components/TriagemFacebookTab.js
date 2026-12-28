@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
 import { obterOuCriarCliente } from '../lib/clientes';
-import { linkWhats } from '../telefone';
+import { linkWhats } from '../lib/telefone';
 
 const TIPOS = ['Casa', 'Apartamento', 'Lote', 'Área', 'Comercial'];
 

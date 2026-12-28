@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient';
 import BotaoFecharContrato from './BotaoFecharContrato';
 import AcompanhamentoWhats from './AcompanhamentoWhats';
 import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL, normModalidade, ehCaptacao, ehLocacao } from '../constants';
-import { linkWhats, telBR } from '../telefone';
+import { linkWhats, telCanonico } from '../lib/telefone';
 
 const hoje = new Date().toISOString().slice(0, 10);
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
@@ -1467,7 +1467,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
               </div>
               <div>
                 <label className="form-label">Telefone 2 <span style={{ fontSize: 11, color: '#9ca3af', fontWeight: 400 }}>— reserva</span></label>
-                <input value={form.telefone2 || ''} onChange={e => set('telefone2', telBR(e.target.value).slice(0,11))} placeholder="62999999999" inputMode="numeric" disabled={leitura} />
+                <input value={form.telefone2 || ''} onChange={e => set('telefone2', telCanonico(e.target.value).slice(0,11))} placeholder="62999999999" inputMode="numeric" disabled={leitura} />
               </div>
               <div>
                 <label className="form-label">Email</label>

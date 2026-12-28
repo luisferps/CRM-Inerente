@@ -3,7 +3,7 @@ import { supabase } from '../supabaseClient';
 import { ETAPAS_FUNIL, ETAPAS_LABEL, normModalidade } from '../constants';
 import DetailPanel from './DetailPanel';
 import BotaoFecharContrato from './BotaoFecharContrato';
-import { linkWhats } from '../telefone';
+import { linkWhats } from '../lib/telefone';
 
 function getEtapaAtual(c) {
   for (let i = ETAPAS_FUNIL.length - 1; i >= 0; i--) {

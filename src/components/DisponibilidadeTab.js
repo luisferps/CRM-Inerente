@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { linkWhats, fmtTel } from '../telefone';
+import { linkWhats, fmtTel } from '../lib/telefone';
 
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 

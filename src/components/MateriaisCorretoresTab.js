@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
-import { linkWhats, fmtTel } from '../telefone';
+import { linkWhats, fmtTel } from '../lib/telefone';
 
 // (Luis 13/12/2026, item 30 do Mercado) materiais que corretores de outras imobiliárias mandaram quando o Mercado pediu (caminho contrário).
 // Aba separada: não mistura com clientes. Busca pelo imóvel ("3 suítes no Bueno"), porque depois a gente lembra do imóvel, não do corretor.

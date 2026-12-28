@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import { obterOuCriarCliente } from '../lib/clientes';
-import { linkWhats, telBR } from '../telefone';
+import { linkWhats, telCanonico } from '../lib/telefone';
 
 // ───────────────────────────────────────────────────────────────────────────
 // Aba "Captação OLX" — leads do OLX + campanha de abordagem (SDR outbound).
@@ -15,7 +15,7 @@ import { linkWhats, telBR } from '../telefone';
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 
 // Telefone padrão: 11 dígitos (DDD + número), sem o 55. O 55 entra só no envio ao WhatsApp.
-const so11 = telBR; // regra única do telefone (src/telefone.js)
+const so11 = telCanonico; // regra única do telefone (src/lib/telefone.js)
 
 const _norm = (x) => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 // Links rápidos do lead

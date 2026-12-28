@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
-import { linkWhats, fmtTel } from '../telefone';
+import { linkWhats, fmtTel } from '../lib/telefone';
 
 // (Luis 23/12/2026 08h06–08h14 e 11h21, PEND-123) a "quarentena": clientes de corretores parceiros. O corretor pediu imóvel no grupo,
 // recebeu material nosso e contou mais do perfil do cliente dele. Fica aqui, separado: sem funil, sem acompanhamento nosso (quem acompanha

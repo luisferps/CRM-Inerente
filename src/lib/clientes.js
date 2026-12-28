@@ -1,16 +1,13 @@
 import { supabase } from '../supabaseClient';
+import { telCanonico } from './telefone';
 
 // -- Cadastro central de clientes - funcao unica compartilhada por todas as portas --
 // O banco tem: coluna clientes.telefone_norm (mantida por trigger) + indice unico.
 // Estas funcoes fazem o mesmo criterio do banco (funcao SQL public.tel_canonico),
 // pra que buscar/gravar cliente por qualquer porta caia sempre no MESMO registro.
 
-// Telefone canonico: so digitos; se 12-13 digitos comecando com 55, tira o 55.
-export function telCanonico(v) {
-  const d = String(v == null ? '' : v).replace(/\D/g, '');
-  if (d.length >= 12 && d.length <= 13 && d.slice(0, 2) === '55') return d.slice(2);
-  return d;
-}
+// Telefone canonico: regra unica do telefone fica em ./telefone (Luis 28/12 10h05)
+export { telCanonico };
 
 // Encaixa no cliente existente (pelo telefone canonico) ou cria um novo.
 // Nunca duplica: o banco tambem trava. Retorna { cliente, criado }.

@@ -3,7 +3,7 @@ import AmpulhetaAprovacao from './AmpulhetaAprovacao';
 import { ETAPAS_FUNIL, ETAPAS_LABEL, ETAPAS_CAPTACAO, ETAPAS_CAPTACAO_LABEL, normModalidade, ehCaptacao } from '../constants';
 import { supabase } from '../supabaseClient';
 import BotaoFecharContrato from './BotaoFecharContrato';
-import { linkWhats } from '../telefone';
+import { linkWhats } from '../lib/telefone';
 
 function corretorDaEstrela(c) {
   const divT = Array.isArray(c.tratativa_divisao) ? c.tratativa_divisao : [];
