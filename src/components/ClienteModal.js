@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient';
 import BotaoFecharContrato from './BotaoFecharContrato';
 import AcompanhamentoWhats from './AcompanhamentoWhats';
 import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL, normModalidade, ehCaptacao, ehLocacao } from '../constants';
+import { linkWhats, telCanonico } from '../lib/telefone';
 
 const hoje = new Date().toISOString().slice(0, 10);
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
@@ -1332,7 +1333,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
 
   const titulo = isNovaNeg ? `Nova Tratativa — ${modal.cliente?.nome}` : isEdit ? 'Editar Tratativa' : 'Nova Tratativa';
   const waDigits = (form.telefone || '').replace(/\D/g, '');
-  const waHref = waDigits ? `https://wa.me/${internacional ? waDigits : (waDigits.startsWith('55') ? waDigits : '55' + waDigits)}` : null;
+  const waHref = waDigits ? linkWhats(waDigits, internacional) : null;
 
   return (
     <div className="modal-overlay"
@@ -1466,7 +1467,7 @@ export default function ClienteModal({ modal, onSave, onClose, perfil, onDelete 
               </div>
               <div>
                 <label className="form-label">Telefone 2 <span style={{ fontSize: 11, color: '#9ca3af', fontWeight: 400 }}>— reserva</span></label>
-                <input value={form.telefone2 || ''} onChange={e => set('telefone2', e.target.value.replace(/\D/g,'').slice(0,11))} placeholder="62999999999" inputMode="numeric" disabled={leitura} />
+                <input value={form.telefone2 || ''} onChange={e => set('telefone2', telCanonico(e.target.value).slice(0,11))} placeholder="62999999999" inputMode="numeric" disabled={leitura} />
               </div>
               <div>
                 <label className="form-label">Email</label>

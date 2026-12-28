@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { linkWhats, fmtTel } from '../lib/telefone';
 
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 
@@ -7,12 +8,6 @@ function fmtData(ms) {
   try {
     return new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   } catch (e) { return '—'; }
-}
-function fmtTel(t) {
-  const d = String(t || '').replace(/\D/g, '');
-  if (d.length === 13 && d.startsWith('55')) return '(' + d.slice(2, 4) + ') ' + d.slice(4, 9) + '-' + d.slice(9);
-  if (d.length === 12 && d.startsWith('55')) return '(' + d.slice(2, 4) + ') ' + d.slice(4, 8) + '-' + d.slice(8);
-  return t || '';
 }
 
 export default function LeadsPortalTab() {
@@ -88,7 +83,7 @@ export default function LeadsPortalTab() {
                   <td style={{ padding: 8, whiteSpace: 'nowrap' }}>{fmtData(l.quando)}</td>
                   <td style={{ padding: 8, fontWeight: 600 }}>{l.nome || '—'}</td>
                   <td style={{ padding: 8, whiteSpace: 'nowrap' }}>
-                    <a href={'https://wa.me/' + String(l.telefone || '').replace(/\D/g, '')} target="_blank" rel="noreferrer" style={{ color: '#059669', textDecoration: 'none' }}>
+                    <a href={linkWhats(l.telefone)} target="_blank" rel="noreferrer" style={{ color: '#059669', textDecoration: 'none' }}>
                       {fmtTel(l.telefone)}
                     </a>
                   </td>

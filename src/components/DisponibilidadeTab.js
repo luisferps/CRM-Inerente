@@ -1,16 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
+import { linkWhats, fmtTel } from '../lib/telefone';
 
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 
 function fmtData(v) {
   if (!v) return '—';
   try { return new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return '—'; }
-}
-function fmtTel(t) {
-  const d = String(t || '').replace(/\D/g, '');
-  if (d.length === 13 && d.startsWith('55')) return '(' + d.slice(2, 4) + ') ' + d.slice(4, 9) + '-' + d.slice(9);
-  if (d.length === 12 && d.startsWith('55')) return '(' + d.slice(2, 4) + ') ' + d.slice(4, 8) + '-' + d.slice(8);
-  return t || '';
 }
 
 const STATUS_META = {
@@ -93,7 +88,7 @@ export default function DisponibilidadeTab() {
                     <td style={{ padding: 8, whiteSpace: 'nowrap' }}>{fmtData(r.primeira_em)}</td>
                     <td style={{ padding: 8, maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 600 }}>{r.titulo || r.imovel_id}</td>
                     <td style={{ padding: 8, whiteSpace: 'nowrap' }}>
-                      <a href={'https://wa.me/' + String(r.telefone || '').replace(/\D/g, '')} target="_blank" rel="noreferrer" style={{ color: '#059669', textDecoration: 'none' }}>
+                      <a href={linkWhats(r.telefone)} target="_blank" rel="noreferrer" style={{ color: '#059669', textDecoration: 'none' }}>
                         {fmtTel(r.telefone)}
                       </a>
                     </td>

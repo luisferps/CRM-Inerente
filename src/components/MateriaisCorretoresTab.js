@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
+import { linkWhats, fmtTel } from '../lib/telefone';
 
 // (Luis 13/12/2026, item 30 do Mercado) materiais que corretores de outras imobiliárias mandaram quando o Mercado pediu (caminho contrário).
 // Aba separada: não mistura com clientes. Busca pelo imóvel ("3 suítes no Bueno"), porque depois a gente lembra do imóvel, não do corretor.
@@ -8,12 +9,6 @@ const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 function fmtData(v) {
   if (!v) return '—';
   try { return new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return '—'; }
-}
-function fmtTel(t) {
-  const d = String(t || '').replace(/\D/g, '');
-  if (d.length === 13 && d.startsWith('55')) return '(' + d.slice(2, 4) + ') ' + d.slice(4, 9) + '-' + d.slice(9);
-  if (d.length === 12 && d.startsWith('55')) return '(' + d.slice(2, 4) + ') ' + d.slice(4, 8) + '-' + d.slice(8);
-  return t || '';
 }
 
 export default function MateriaisCorretoresTab() {
@@ -57,7 +52,7 @@ export default function MateriaisCorretoresTab() {
                 <strong style={{ fontSize: 14 }}>{[x.tipo, x.setor].filter(Boolean).join(' · ') || 'Imóvel'}</strong>
                 {x.metragem && <span style={{ fontSize: 13 }}>{x.metragem}</span>}
                 {x.valor && <span style={{ fontSize: 13, color: '#059669' }}>{x.valor}</span>}
-                <span style={{ fontSize: 12, color: '#6b7280' }}>{x.nome || 'Corretor'} · <a href={'https://wa.me/' + String(x.tel || '').replace(/\D/g, '')} target='_blank' rel='noreferrer' style={{ color: '#25D366' }}>{fmtTel(x.tel)}</a></span>
+                <span style={{ fontSize: 12, color: '#6b7280' }}>{x.nome || 'Corretor'} · <a href={linkWhats(x.tel)} target='_blank' rel='noreferrer' style={{ color: '#25D366' }}>{fmtTel(x.tel)}</a></span>
                 <span style={{ fontSize: 12, color: '#6b7280' }}>📎 {x.n_midias || 0} mídia(s)</span>
                 <span style={{ fontSize: 12, color: '#6b7280', marginLeft: 'auto' }}>{fmtData(x.em)} · {x.status}</span>
               </div>
