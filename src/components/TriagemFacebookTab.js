@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
 import { obterOuCriarCliente } from '../lib/clientes';
+import { linkWhats } from '../telefone';
 
 const TIPOS = ['Casa', 'Apartamento', 'Lote', 'Área', 'Comercial'];
 
@@ -145,7 +146,7 @@ export default function TriagemFacebookTab({ perfil }) {
       {arr.length === 0 && <div style={{ color: '#9ca3af', textAlign: 'center', padding: 40 }}>Nada aqui com esses filtros.</div>}
 
       {arr.map(l => {
-        const wa = 'https://wa.me/55' + l.telefone;
+        const wa = linkWhats(l.telefone);
         return (
           <div key={l.id} style={{ background: '#fff', borderRadius: 12, padding: 14, marginBottom: 10, display: 'flex', gap: 12, boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
             {l.foto ? <img src={l.foto} alt="" style={{ width: 80, height: 80, objectFit: 'cover', borderRadius: 10, flexShrink: 0 }} /> : <div style={{ width: 80, height: 80, background: '#eee', borderRadius: 10, flexShrink: 0 }} />}

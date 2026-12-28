@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { ETAPAS_FUNIL_COMPLETO, ETAPAS_LABEL, ETAPAS_CAPTACAO, ETAPAS_CAPTACAO_LABEL, ehCaptacao } from '../constants';
 import { ImoveisApresentados, MarcaContato, FichaCorretor, CorretorOutraPonta, Visitas } from './ParceriaCorretor';
+import { linkWhats } from '../telefone';
 
 function Field({ label, value }) {
   if (!value) return null;
@@ -13,11 +14,7 @@ function Field({ label, value }) {
   );
 }
 
-function whatsappLink(phone) {
-  const digits = (phone || '').replace(/\D/g, '');
-  if (!digits) return null;
-  return `https://wa.me/${digits.startsWith('55') ? digits : '55' + digits}`;
-}
+function whatsappLink(phone) { return linkWhats(phone); }
 
 function getEtapaLabel(neg) {
   for (let i = ETAPAS_FUNIL_COMPLETO.length - 1; i >= 0; i--) {
@@ -249,7 +246,7 @@ export default function DetailPanel({ cliente, onEdit, onDelete, onToggleFunil, 
           <div className="panel-field-label">📞 Telefone 2</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <span className="panel-field-value">{cliente.telefone2}</span>
-            <a href={`https://wa.me/55${cliente.telefone2.replace(/\D/g,'')}`} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#25d366', color: '#fff', borderRadius: 5, padding: '3px 8px', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}>💬 WA</a>
+            <a href={linkWhats(cliente.telefone2)} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#25d366', color: '#fff', borderRadius: 5, padding: '3px 8px', fontSize: 11, fontWeight: 600, textDecoration: 'none' }}>💬 WA</a>
           </div>
         </div>
       )}

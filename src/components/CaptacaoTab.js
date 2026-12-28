@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../supabaseClient';
 import { obterOuCriarCliente } from '../lib/clientes';
+import { linkWhats, telBR } from '../telefone';
 
 // ───────────────────────────────────────────────────────────────────────────
 // Aba "Captação OLX" — leads do OLX + campanha de abordagem (SDR outbound).
@@ -14,15 +15,11 @@ import { obterOuCriarCliente } from '../lib/clientes';
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 
 // Telefone padrão: 11 dígitos (DDD + número), sem o 55. O 55 entra só no envio ao WhatsApp.
-function so11(x) {
-  let d = String(x == null ? '' : x).replace(/\D/g, '');
-  if (d.length >= 12 && d.length <= 13 && d.slice(0, 2) === '55') d = d.slice(2);
-  return d;
-}
+const so11 = telBR; // regra única do telefone (src/telefone.js)
 
 const _norm = (x) => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 // Links rápidos do lead
-function linkWa(l) { const d = so11(l && l.telefone); return d ? ('https://wa.me/55' + d) : ''; }
+function linkWa(l) { return linkWhats(l && l.telefone) || ''; }
 function linkAnuncio(l) { const u = (l && l.url) ? String(l.url).trim() : ''; if (!u) return ''; return /^https?:\/\//i.test(u) ? u : ('https://' + u); }
 // ── Ágio: lê o booleano da ficha (capturado na captação) + reforço por texto ──
 function leadEhAgio(l) {

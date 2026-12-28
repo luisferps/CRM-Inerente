@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
+import { linkWhats, fmtTel } from '../telefone';
 
 // (Luis 23/12/2026 08h06–08h14 e 11h21, PEND-123) a "quarentena": clientes de corretores parceiros. O corretor pediu imóvel no grupo,
 // recebeu material nosso e contou mais do perfil do cliente dele. Fica aqui, separado: sem funil, sem acompanhamento nosso (quem acompanha
@@ -12,12 +13,6 @@ const DIAS = 10;
 function fmtData(v) {
   if (!v) return '—';
   try { return new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return '—'; }
-}
-function fmtTel(t) {
-  const d = String(t || '').replace(/\D/g, '').replace(/^55/, '');
-  if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
-  if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
-  return t || '';
 }
 function diasRestantes(v) { const d = DIAS - Math.floor((Date.now() - new Date(v).getTime()) / 86400e3); return d > 0 ? d : 0; }
 
@@ -55,7 +50,7 @@ export default function ClientesParceirosTab() {
             <div key={x.id} style={{ border: '1px solid #e5e7eb', borderRadius: 10, padding: '10px 12px', background: '#fff' }}>
               <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}>
                 <strong style={{ fontSize: 14 }}>{x.corretor_nome || 'Corretor'}</strong>
-                <a href={'https://wa.me/' + String(x.corretor_tel || '').replace(/\D/g, '')} target='_blank' rel='noreferrer' style={{ color: '#25D366', fontSize: 13 }}>{fmtTel(x.corretor_tel)}</a>
+                <a href={linkWhats(x.corretor_tel)} target='_blank' rel='noreferrer' style={{ color: '#25D366', fontSize: 13 }}>{fmtTel(x.corretor_tel)}</a>
                 {(x.itens || []).map(i => <span key={i} style={{ fontSize: 11.5, background: '#f3f4f6', borderRadius: 6, padding: '1px 7px', color: '#4b5563' }}>{i}</span>)}
                 <span style={{ fontSize: 12, color: '#6b7280', marginLeft: 'auto' }}>
                   {SITUACAO[x.situacao] || x.situacao}{x.situacao === 'ativo' ? ' · mais ' + diasRestantes(x.atualizado_em) + ' dia(s)' : ''} · {fmtData(x.atualizado_em)}

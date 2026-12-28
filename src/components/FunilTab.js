@@ -3,6 +3,7 @@ import AmpulhetaAprovacao from './AmpulhetaAprovacao';
 import { ETAPAS_FUNIL, ETAPAS_LABEL, ETAPAS_CAPTACAO, ETAPAS_CAPTACAO_LABEL, normModalidade, ehCaptacao } from '../constants';
 import { supabase } from '../supabaseClient';
 import BotaoFecharContrato from './BotaoFecharContrato';
+import { linkWhats } from '../telefone';
 
 function corretorDaEstrela(c) {
   const divT = Array.isArray(c.tratativa_divisao) ? c.tratativa_divisao : [];
@@ -57,11 +58,7 @@ const ICONS = {
 };
 
 // Link de WhatsApp a partir do telefone do cliente (trata DDI 55).
-function whatsappLink(phone) {
-  const digits = (phone || '').replace(/\D/g, '');
-  if (!digits) return null;
-  return `https://wa.me/${digits.startsWith('55') ? digits : '55' + digits}`;
-}
+function whatsappLink(phone) { return linkWhats(phone); }
 
 function KanbanFunil({ titulo, data, coresMap, onOpenModal, onMoverCard, podeContrato, perfil, onAplicado, acompanhados, etapas = ETAPAS_FUNIL, rotulos = ETAPAS_LABEL, rotuloContrato = 'Contratos' }) {
   const ativos = data.filter(c => c.ativo === 'S' && !c.recebido && !c.captado);

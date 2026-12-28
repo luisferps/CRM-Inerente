@@ -3,6 +3,7 @@ import { supabase } from '../supabaseClient';
 import { ETAPAS_FUNIL, ETAPAS_LABEL, normModalidade } from '../constants';
 import DetailPanel from './DetailPanel';
 import BotaoFecharContrato from './BotaoFecharContrato';
+import { linkWhats } from '../telefone';
 
 function getEtapaAtual(c) {
   for (let i = ETAPAS_FUNIL.length - 1; i >= 0; i--) {
@@ -312,7 +313,7 @@ export default function CRMTab({ data, todosData, onOpenModal, onDelete, onToggl
                           {onOpenModal && <button className="btn btn-ghost btn-sm" onClick={() => onOpenModal(c)}>Editar</button>}
                           {onDelete && <button className="btn btn-danger btn-sm btn-icon" onClick={() => setConfirmDelete(c.id)}>✕</button>}
                           {c.telefone && (
-                            <a href={`https://wa.me/55${c.telefone.replace(/\D/g,'')}`} target="_blank" rel="noreferrer"
+                            <a href={linkWhats(c.telefone)} target="_blank" rel="noreferrer"
                               style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, borderRadius: 6, background: '#25d366', textDecoration: 'none', color: '#fff', fontSize: 13, fontWeight: 700 }}>
                               WA
                             </a>
