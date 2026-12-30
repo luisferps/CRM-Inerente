@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../supabaseClient';
+import { conferirDivisao } from '../lib/divisaoComissao';
 
 const BACKEND = 'https://agentes-de-whatsapp-production.up.railway.app';
 const PORTAL = 'https://portalinerente.netlify.app';
@@ -64,6 +65,10 @@ export default function BotaoFecharContrato({ neg, podeContrato, variant = 'row'
     if (e) e.stopPropagation();
     const imovel = (imovelTexto || '').trim();
     if (!imovel) { setErro('Escolha ou digite o imóvel antes de continuar.'); return; }
+    // (Luis 30/12 14h59) a divisão da comissão é conferida ANTES de criar a venda: cada um com percentual de 0 a 100 e soma 100%
+    const divisaoTrat = Array.isArray(neg.tratativa_divisao) ? neg.tratativa_divisao : [];
+    const conf = conferirDivisao(divisaoTrat);
+    if (!conf.ok) { setErro(conf.erro + ' Corrija a divisão na tratativa e tente de novo.'); return; }
     setCriando(true);
     setErro('');
     try {
@@ -87,17 +92,24 @@ export default function BotaoFecharContrato({ neg, podeContrato, variant = 'row'
       ];
       // Herda a divisão de comissão da tratativa: cada corretor vira participante 'corretor'
       // com seu percentual (pct). Se não houver divisão, cai no corretor único da tratativa.
-      const divisaoTrat = Array.isArray(neg.tratativa_divisao) ? neg.tratativa_divisao : [];
-      if (divisaoTrat.length > 0) {
-        divisaoTrat.forEach((d, i) => {
-          participantes.push({ venda_id: venda.id, papel: 'corretor', nome: d.nome || '', pessoa_id: d.id || null, pct: Number(d.pct) || 0, interno: d.tipo !== 'externo', ordem: i
+      if (conf.itens.length > 0) {
+        conf.itens.forEach((d, i) => {
+          participantes.push({ venda_id: venda.id, papel: 'corretor', nome: d.nome || '', pessoa_id: d.id || null, pct: d.pct, interno: d.tipo !== 'externo', ordem: i
           }); // (Itens 5 e 6) parceiro de fora entra como corretor de fora (interno: false)
         });
       } else if (neg.corretor) {
         participantes.push({ venda_id: venda.id, papel: 'corretor', nome: neg.corretor, pessoa_id: neg.corretor_id || null, pct: 100, interno: true, ordem: 0 });
       }
       // os participantes são um conforto inicial; se a tabela ainda não existir, a venda já foi criada
-      try { await supabase.from('venda_participantes').insert(participantes); } catch (e2) {}
+      // (Consultor e Auditor carta 63) erro na gravação dos participantes não fica escondido: a venda já existe, então avisa e não cria outra
+      let erroPart = null;
+      try { const r = await supabase.from('venda_participantes').insert(participantes); erroPart = r && r.error; } catch (e2) { erroPart = e2; }
+      if (erroPart) {
+        setCriando(false);
+        setErro('A venda nº ' + venda.id + ' foi criada, mas a divisão da comissão não gravou (' + (erroPart.message || erroPart) + '). Abra a venda na Secretaria e confira os participantes; não clique de novo para não criar outra venda.');
+        window.open(PORTAL + '/?abrirVenda=' + venda.id, '_blank');
+        return;
+      }
 
       window.open(PORTAL + '/?abrirVenda=' + venda.id, '_blank');
       setCriando(false);
